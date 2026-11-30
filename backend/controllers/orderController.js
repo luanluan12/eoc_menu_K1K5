@@ -104,8 +104,23 @@ const buildOrderDays = (menu, days) => {
       const period = periodConfig.id;
       const categories = periodConfig.options.map((option) => option.id);
       if (periodConfig.choiceGroups?.length) {
-        const requestedPeriod = requestedSelections[period] && typeof requestedSelections[period] === "object"
-          ? requestedSelections[period]
+        const savedPeriodSelection = requestedSelections[period];
+        const manualOptions = periodConfig.options.filter((option) => !option.choiceGroup && !option.autoSelect);
+        const selectedAlternative = typeof savedPeriodSelection === "string"
+          ? savedPeriodSelection
+          : manualOptions.find((option) => requestedMains.some((item) => (item.mealPeriod || "lunch") === period && item.category === option.id))?.id;
+        if (selectedAlternative) {
+          if (!manualOptions.some((option) => option.id === selectedAlternative)) {
+            throw new Error(`Ngày ${dayIndex + 1}: Nhóm món ${selectedAlternative} không hợp lệ.`);
+          }
+          if (!menuOptions.some((item) => item.mealPeriod === period && item.category === selectedAlternative)) {
+            throw new Error(`Ngày ${dayIndex + 1}: Nhóm ${manualOptions.find((option) => option.id === selectedAlternative)?.label || selectedAlternative} chưa có món trong menu.`);
+          }
+          selectedCategories[period] = selectedAlternative;
+          continue;
+        }
+        const requestedPeriod = savedPeriodSelection && typeof savedPeriodSelection === "object"
+          ? savedPeriodSelection
           : {};
         const periodHasSelection = Object.values(requestedPeriod).some(Boolean)
           || requestedMains.some((item) => (item.mealPeriod || "lunch") === period && periodConfig.options.some((option) => option.choiceGroup && option.id === item.category));
@@ -152,8 +167,11 @@ const buildOrderDays = (menu, days) => {
     const selectedOptions = mealStructure.flatMap(({ id: period, options, choiceGroups }) => {
       const periodRequired = mealStructure.find((item) => item.id === period)?.required;
       const periodActive = periodRequired || (choiceGroups?.length && Object.values(selectedCategories[period] || {}).some(Boolean));
+      const periodSelection = selectedCategories[period];
       const selected = choiceGroups?.length
-        ? periodActive ? [...Object.values(selectedCategories[period] || {}), ...options.filter((option) => option.autoSelect).map(({ id }) => id)] : []
+        ? typeof periodSelection === "string"
+          ? [periodSelection]
+          : periodActive ? [...Object.values(periodSelection || {}), ...options.filter((option) => option.autoSelect).map(({ id }) => id)] : []
         : [selectedCategories[period]].filter(Boolean);
       return selected.flatMap((category) => {
         const matches = menuOptions.filter((item) => item.mealPeriod === period && item.category === category);
@@ -512,19 +530,19 @@ exports.updateOrder = async (req, res) => {
 
     const menu = await Menu.findById(order.menu);
 
-    if (new Date() > new Date(menu.deadline)) {
-      return res.status(400).json({
-        success: false,
-
-        message: "Đã hết thời gian chỉnh sửa.",
-      });
-    }
-
     if (!menu) {
       return res.status(404).json({
         success: false,
 
         message: "Không tìm thấy Menu.",
+      });
+    }
+
+    if (new Date() > new Date(menu.deadline)) {
+      return res.status(400).json({
+        success: false,
+
+        message: "Đã hết thời gian chỉnh sửa.",
       });
     }
 

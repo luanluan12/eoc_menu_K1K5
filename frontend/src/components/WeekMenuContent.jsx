@@ -69,6 +69,10 @@ function makeOrderDays(menuDays = [], initialOrder = null, mealStructure = LEGAC
     const selections = Object.fromEntries(mealStructure.map(({ id: period, options, autoSelect, choiceGroups }) => {
       if (choiceGroups?.length) {
         const savedSelection = existing?.selections?.[period];
+        const manualOptions = options.filter((option) => !option.choiceGroup && !option.autoSelect);
+        const inferredAlternative = savedMains.find((item) => item.mealPeriod === period && manualOptions.some((option) => option.id === item.category))?.category;
+        if (typeof savedSelection === "string" && manualOptions.some((option) => option.id === savedSelection)) return [period, savedSelection];
+        if (inferredAlternative) return [period, inferredAlternative];
         const periodSelections = {};
         for (const group of choiceGroups) {
           const inferred = savedMains.find((item) => item.mealPeriod === period && options.some((option) => option.choiceGroup === group.id && option.id === item.category))?.category;
@@ -87,10 +91,14 @@ function makeOrderDays(menuDays = [], initialOrder = null, mealStructure = LEGAC
     }));
     savedMains = mealStructure.flatMap(({ id: period, options, choiceGroups }) => {
       if (choiceGroups?.length) {
-        const selected = Object.values(selections[period] || {});
+        const periodSelection = selections[period];
+        if (typeof periodSelection === "string") {
+          return savedMains.filter((item) => item.mealPeriod === period && item.category === periodSelection);
+        }
+        const selected = Object.values(periodSelection || {});
         const automatic = options.filter((option) => option.autoSelect).map(({ id }) => id);
-        const periodActive = mealStructure.find((item) => item.id === period)?.required || selected.some(Boolean);
-        return savedMains.filter((item) => item.mealPeriod === period && (selected.includes(item.category) || (periodActive && automatic.includes(item.category))));
+        const riceSelected = selected.some(Boolean);
+        return savedMains.filter((item) => item.mealPeriod === period && (selected.includes(item.category) || (riceSelected && automatic.includes(item.category))));
       }
       const category = selections[period];
       return category ? savedMains.filter((item) => item.mealPeriod === period && item.category === category) : [];
@@ -349,7 +357,7 @@ function WeekMenuContent({
           const periodLabel = i18n.language === "en" ? periodConfig.labelEn || periodConfig.label : periodConfig.label;
           const hasGroupedChoices = Boolean(periodConfig.choiceGroups?.length);
           const categoryViews = [
-            { id: "rice", label: t("meal_rice"), icon: CookingPot, optionIds: options.filter((option) => option.choiceGroup).map(({ id }) => id).concat(options.filter((option) => ["side_dish", "soup"].includes(option.id)).map(({ id }) => id)) },
+            { id: "rice", label: t("meal_rice"), icon: CookingPot, optionIds: options.filter((option) => option.choiceGroup || option.autoSelect).map(({ id }) => id) },
             { id: "vegetarian", label: t("meal_vegetarian"), icon: UtensilsCrossed, optionIds: options.filter((option) => option.id === "vegetarian").map(({ id }) => id) },
             { id: "noodles", label: t("meal_noodles"), icon: CupSoda, optionIds: options.filter((option) => option.id === "noodles").map(({ id }) => id) },
             { id: "soup", label: t("meal_soup"), icon: Soup, optionIds: options.filter((option) => option.id === "porridge").map(({ id }) => id) },
@@ -358,7 +366,7 @@ function WeekMenuContent({
             ? activeCategoryByPeriod[period]
             : categoryViews[0]?.id;
           const choiceGroups = periodConfig.choiceGroups || [];
-          const automaticOptions = options.filter((option) => ["side_dish", "soup"].includes(option.id));
+          const automaticOptions = options.filter((option) => option.autoSelect);
           const hasAutomaticItems = automaticOptions.some(({ id }) =>
             (displayedMeals[period]?.[id] || []).some((food) => typeof food === "string" ? food.trim() : food?.name?.trim()),
           );
