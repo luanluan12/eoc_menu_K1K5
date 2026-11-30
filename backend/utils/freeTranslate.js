@@ -1,5 +1,6 @@
 const DISH_ARRAYS = ["mains", "drinks", "soups", "desserts"];
 const translationCache = new Map();
+const TRANSLATION_CONCURRENCY = 4;
 
 async function translateText(text) {
   const normalizedText = text.trim();
@@ -57,11 +58,20 @@ async function translateMenuDays(days, previousDays = []) {
     }
   });
 
+  const namesToTranslate = [...new Set(targets.map((dish) => dish.name.trim()))];
   const translatedNames = new Map();
-  for (const dish of targets) {
-    const name = dish.name.trim();
-    if (!translatedNames.has(name)) translatedNames.set(name, await translateText(name));
-  }
+  let nextNameIndex = 0;
+  const workers = Array.from(
+    { length: Math.min(TRANSLATION_CONCURRENCY, namesToTranslate.length) },
+    async () => {
+      while (nextNameIndex < namesToTranslate.length) {
+        const name = namesToTranslate[nextNameIndex];
+        nextNameIndex += 1;
+        translatedNames.set(name, await translateText(name));
+      }
+    },
+  );
+  await Promise.all(workers);
 
   targets.forEach((dish) => {
     dish.nameEn = translatedNames.get(dish.name.trim()) || dish.name;

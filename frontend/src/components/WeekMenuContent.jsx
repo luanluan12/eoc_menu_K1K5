@@ -17,10 +17,73 @@ const LEGACY_EXPERT_MEAL_STRUCTURE = [
 ];
 const CATEGORY_ICONS = { rice: CookingPot, rice_1: CookingPot, rice_2: CookingPot, main_1: CookingPot, main_2: CookingPot, vegetarian: UtensilsCrossed, stir_fry: UtensilsCrossed, stir_fry_1: UtensilsCrossed, stir_fry_2: UtensilsCrossed, savory_stir_fry: UtensilsCrossed, noodles: CupSoda, soup: Soup, porridge: Soup, breakfast: CupSoda };
 
+function getExpertMenuFoods(items = [], category) {
+  if (!Array.isArray(items) || items.length !== 1 || !["main_1", "main_2"].includes(category)) return items || [];
+  const dish = items[0];
+  const name = typeof dish === "string" ? dish : dish?.name || "";
+  const names = name.split(/\s+\+\s+/).map((part) => part.trim()).filter(Boolean);
+  if (names.length < 2) return items;
+  const nameEn = typeof dish === "string" ? "" : dish.nameEn || "";
+  const namesEn = nameEn.split(/\s+\+\s+/).map((part) => part.trim()).filter(Boolean);
+  return names.map((part, index) => ({
+    ...(typeof dish === "object" ? dish : {}),
+    _id: `${dish?._id || category}-part-${index}`,
+    name: part,
+    nameEn: namesEn[index] || "",
+  }));
+}
+
+function getCombinedExpertVegetarianFood(items = []) {
+  const foods = (Array.isArray(items) ? items : []).filter((food) => typeof food === "string" ? food.trim() : food?.name?.trim());
+  if (!foods.length) return [];
+
+  const getNames = (value) => (value || "").split(/\s+\+\s+/).map((part) => part.trim()).filter(Boolean);
+  const names = foods.flatMap((food) => getNames(typeof food === "string" ? food : food.name));
+  const namesEn = foods.flatMap((food) => typeof food === "string" ? [] : getNames(food.nameEn));
+  const firstFood = foods.find((food) => typeof food !== "string") || {};
+
+  return [{
+    ...firstFood,
+    _id: foods.map((food, index) => typeof food === "string" ? `vegetarian-${index}` : food._id || `vegetarian-${index}`).join("-"),
+    name: names.join(" + "),
+    nameEn: namesEn.join(" + "),
+    image: foods.find((food) => typeof food !== "string" && food.image)?.image || "",
+  }];
+}
+
 function getMealStructure(menu) {
-  return Array.isArray(menu?.mealStructure) && menu.mealStructure.length
+  const structure = Array.isArray(menu?.mealStructure) && menu.mealStructure.length
     ? menu.mealStructure
     : menu?.guestType === "expert" ? LEGACY_EXPERT_MEAL_STRUCTURE : LEGACY_MEAL_STRUCTURE;
+  if (menu?.guestType !== "expert") return structure;
+
+  const lunch = structure.find((period) => period.id === "lunch");
+  const sourceOptions = lunch?.options || [];
+  const lunchMealIds = (menu.days || []).flatMap((day) => Object.keys(day.meals?.lunch || {}));
+  const hasExpertMenus = ["main_1", "main_2"].some((id) => sourceOptions.some((option) => option.id === id) || lunchMealIds.includes(id));
+  if (!hasExpertMenus) return structure;
+
+  const optionsById = new Map(sourceOptions.map((option) => [option.id, option]));
+  const optionIds = new Set([...sourceOptions.map((option) => option.id), ...lunchMealIds]);
+  const lunchOptions = ["main_1", "main_2", "stir_fry", "soup", "vegetarian"]
+    .filter((id) => optionIds.has(id) || ["main_1", "main_2"].includes(id))
+    .map((id) => {
+      const option = optionsById.get(id) || { id };
+      if (id === "main_1" || id === "main_2") {
+        return { ...option, label: id === "main_1" ? "Thực đơn 1" : "Thực đơn 2", choiceGroup: "main", autoSelect: false };
+      }
+      if (id === "stir_fry" || id === "soup") return { ...option, autoSelect: true, choiceGroup: undefined };
+      return { ...option, autoSelect: false, choiceGroup: undefined };
+    });
+  const normalizedLunch = {
+    ...(lunch || { id: "lunch", label: "Buổi trưa", labelEn: "Lunch", required: true }),
+    required: true,
+    choiceGroups: [{ id: "main", label: "Thực đơn", labelEn: "Menu", required: true }],
+    options: lunchOptions,
+  };
+  return structure.some((period) => period.id === "lunch")
+    ? structure.map((period) => period.id === "lunch" ? normalizedLunch : period)
+    : [...structure, normalizedLunch];
 }
 
 function getMealsForDisplay(day, mealStructure = LEGACY_MEAL_STRUCTURE) {
@@ -172,11 +235,13 @@ function WeekMenuContent({
       if (index !== currentDay) return orderDay;
       const alreadySelected = orderDay.selections?.[period] === category;
       const periodConfig = mealStructure.find((item) => item.id === period);
-      if (periodConfig?.autoSelect) return orderDay;
+      if (periodConfig?.autoSelect && !periodConfig.choiceGroups?.length) return orderDay;
       const currentSelection = orderDay.selections?.[period];
       if (choiceGroup) {
         const currentGroupSelections = currentSelection && typeof currentSelection === "object" ? currentSelection : {};
-        const nextCategory = currentGroupSelections[choiceGroup] === category ? null : category;
+        // A required choice group is radio-style: clicking its option selects it,
+        // and clicking the already selected option must not clear the selection.
+        const nextCategory = category;
         const autoCategories = (periodConfig?.options || []).filter((option) => option.autoSelect).map((option) => option.id);
         const otherGroupCategories = Object.entries(currentGroupSelections)
           .filter(([groupId]) => groupId !== choiceGroup)
@@ -366,6 +431,18 @@ function WeekMenuContent({
             ? activeCategoryByPeriod[period]
             : categoryViews[0]?.id;
           const choiceGroups = periodConfig.choiceGroups || [];
+          const expertLunchFlow = menu.guestType === "expert" && period === "lunch" && hasGroupedChoices;
+          const expertMainGroup = expertLunchFlow ? choiceGroups.find((group) => options.some((option) => option.choiceGroup === group.id)) : null;
+          const expertMenuOptions = expertMainGroup ? options.filter((option) => option.choiceGroup === expertMainGroup.id) : [];
+          const expertLunchSelection = orders[currentDay]?.selections?.[period];
+          const selectedExpertMenu = expertMainGroup && typeof expertLunchSelection === "object"
+            ? expertLunchSelection?.[expertMainGroup.id]
+            : null;
+          const activeExpertMenu = expertLunchFlow
+            ? expertMenuOptions.some((option) => option.id === activeChoiceGroupByPeriod[period]) || activeChoiceGroupByPeriod[period] === "__auto__"
+              ? activeChoiceGroupByPeriod[period]
+              : selectedExpertMenu || expertMenuOptions[0]?.id || "__auto__"
+            : null;
           const automaticOptions = options.filter((option) => option.autoSelect);
           const hasAutomaticItems = automaticOptions.some(({ id }) =>
             (displayedMeals[period]?.[id] || []).some((food) => typeof food === "string" ? food.trim() : food?.name?.trim()),
@@ -400,17 +477,77 @@ function WeekMenuContent({
                   <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide sm:h-full sm:flex-col sm:gap-[36px] sm:overflow-visible sm:pb-0">
                     {categoryViews.map(({ id, label, icon: Icon }) => {
                       const active = activeCategory === id;
+                      const expertCategorySelected = id === "rice"
+                        ? Boolean(selectedExpertMenu)
+                        : id === "vegetarian" && expertLunchSelection === "vegetarian";
                       return <button key={id} type="button" aria-pressed={active} onClick={() => {
                         setActiveCategoryByPeriod((value) => ({ ...value, [period]: id }));
-                        if (id !== "rice") {
+                        if (expertLunchFlow && editable && !isReadonly && !isDayClosed && id === "rice" && expertLunchSelection === "vegetarian") {
+                          const autoCategories = options.filter((option) => option.autoSelect).map((option) => option.id);
+                          setOrders((current) => current.map((orderDay, index) => index !== currentDay ? orderDay : ({
+                            ...orderDay,
+                            mains: orderDay.mains.filter((item) => item.mealPeriod !== period || autoCategories.includes(item.category)),
+                            selections: { ...(orderDay.selections || {}), [period]: {} },
+                          })));
+                        } else if (expertLunchFlow && editable && !isReadonly && !isDayClosed && id === "vegetarian" && expertLunchSelection !== "vegetarian") {
+                          selectOption(period, "vegetarian");
+                        } else if (!expertLunchFlow && id !== "rice") {
                           const optionId = categoryViews.find((category) => category.id === id)?.optionIds.find((candidate) => !options.find((option) => option.id === candidate)?.choiceGroup);
                           if (optionId && orders[currentDay]?.selections?.[period] !== optionId) selectOption(period, optionId);
                         }
-                      }} className={`flex min-h-12 min-w-[150px] shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition sm:w-full sm:min-w-0 ${active ? "border-orange-500 bg-orange-500 text-white shadow-sm" : "border-orange-100 bg-white/90 text-slate-700 hover:border-orange-300 hover:bg-orange-50"}`}><Icon size={18} className={active ? "text-white" : "text-orange-600"}/><span className="min-w-0 flex-1">{label}</span>{active && <Check size={17}/>}</button>;
+                      }} className={`flex min-h-12 min-w-[150px] shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition sm:w-full sm:min-w-0 ${active ? "border-orange-500 bg-orange-500 text-white shadow-sm" : "border-orange-100 bg-white/90 text-slate-700 hover:border-orange-300 hover:bg-orange-50"}`}><Icon size={18} className={active ? "text-white" : "text-orange-600"}/><span className="min-w-0 flex-1">{label}</span>{expertLunchFlow ? <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${expertCategorySelected ? "border-white bg-white text-orange-600" : active ? "border-white/80" : "border-slate-300 bg-white text-white"}`}>{expertCategorySelected && <Check size={14} strokeWidth={3}/>}</span> : active && <Check size={17}/>}</button>;
                     })}
                   </div>
                   <div className="flex min-h-[270px] items-center justify-center p-3 sm:items-stretch sm:p-0">
-                    {activeCategory === "rice" ? (
+                    {expertLunchFlow && activeCategory === "rice" ? (
+                      <div className="w-full space-y-4">
+                        <div className="mx-auto flex w-full max-w-[550px] gap-3 overflow-x-auto pb-1 scrollbar-hide">
+                          {expertMenuOptions.map((option) => {
+                            const selected = selectedExpertMenu === option.id;
+                            const active = activeExpertMenu === option.id;
+                            const menuLabel = option.id === "main_1" ? "Thực đơn 1" : option.id === "main_2" ? "Thực đơn 2" : option.label;
+                            const label = i18n.language === "en" ? (option.id === "main_1" ? "Menu 1" : option.id === "main_2" ? "Menu 2" : option.labelEn || menuLabel) : menuLabel;
+                            return <button key={option.id} type="button" aria-pressed={selected} onClick={() => {
+                              setActiveChoiceGroupByPeriod((current) => ({ ...current, [period]: option.id }));
+                              if (editable && !isReadonly && !isDayClosed) selectOption(period, option.id, expertMainGroup.id);
+                            }} className={`flex min-h-12 shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition ${active || selected ? "border-orange-500 bg-orange-500 text-white shadow-sm" : "border-orange-100 bg-white/90 text-slate-700 hover:border-orange-300 hover:bg-orange-50"}`}>
+                              <span className={`flex h-5 w-5 items-center justify-center rounded-full border ${selected ? "border-white bg-white text-orange-600" : active ? "border-white/80" : "border-slate-300 bg-white"}`}>{selected && <Check size={13} strokeWidth={3}/>}</span>{label}
+                            </button>;
+                          })}
+                          {hasAutomaticItems && <button type="button" aria-pressed={activeExpertMenu === "__auto__"} onClick={() => setActiveChoiceGroupByPeriod((current) => ({ ...current, [period]: "__auto__" }))} className={`flex min-h-12 shrink-0 items-center justify-center rounded-xl border px-4 py-2 text-sm font-semibold transition ${activeExpertMenu === "__auto__" ? "border-orange-500 bg-orange-500 text-white shadow-sm" : "border-orange-100 bg-white/90 text-slate-700 hover:border-orange-300 hover:bg-orange-50"}`}>
+                            {i18n.language === "en" ? "Sides & soup" : "Món phụ và canh"}
+                          </button>}
+                        </div>
+                        {activeExpertMenu === "__auto__" ? (
+                          <section className="mx-auto w-full max-w-[550px] rounded-2xl border border-orange-100 bg-white/75 p-3 shadow-sm sm:p-4">
+                            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide sm:justify-center">
+                              {automaticOptions.flatMap((option) => (displayedMeals[period]?.[option.id] || []).filter((food) => typeof food === "string" ? food.trim() : food?.name?.trim()).map((food, index) => {
+                                const name = typeof food === "string" ? food : food.name || "";
+                                const nameEn = typeof food === "string" ? "" : food.nameEn || "";
+                                return <article key={food._id || `${option.id}-${index}`} className="w-[140px] shrink-0 rounded-xl border border-slate-200 bg-white p-2 shadow-sm sm:w-[160px]">
+                                  <div className="aspect-square w-full overflow-hidden rounded-lg bg-orange-50"><img src={typeof food === "string" ? "https://placehold.co/600" : food.image || "https://placehold.co/600"} alt={i18n.language === "en" ? nameEn || name : name} className="h-full w-full object-cover"/></div>
+                                  <div className="px-0.5 pb-0.5 pt-2"><p className="line-clamp-2 text-xs font-semibold leading-snug text-slate-800">{i18n.language === "en" ? nameEn || name : name}</p></div>
+                                </article>;
+                              }))}
+                            </div>
+                          </section>
+                        ) : (
+                          <section className="mx-auto w-full max-w-[550px] rounded-2xl border border-orange-100 bg-white/75 p-3 shadow-sm sm:p-4">
+                            <div className="flex justify-center gap-3 overflow-x-auto pb-2 scrollbar-hide">
+                              {getExpertMenuFoods(displayedMeals[period]?.[activeExpertMenu], activeExpertMenu).filter((food) => typeof food === "string" ? food.trim() : food?.name?.trim()).map((food, index) => {
+                                const name = typeof food === "string" ? food : food.name || "";
+                                const nameEn = typeof food === "string" ? "" : food.nameEn || "";
+                                const displayName = i18n.language === "en" ? nameEn || name : name;
+                                return <article key={food._id || `${activeExpertMenu}-${index}`} className="w-[140px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:w-[160px]">
+                                  <div className="aspect-square w-full p-2"><div className="h-full w-full overflow-hidden rounded-lg bg-orange-50"><img src={typeof food === "string" ? "https://placehold.co/600" : food.image || "https://placehold.co/600"} alt={displayName} loading="lazy" className="h-full w-full object-cover"/></div></div>
+                                  <div className="px-2.5 pb-2 pt-1"><p className="line-clamp-2 text-xs font-semibold leading-snug text-slate-800">{displayName}</p></div>
+                                </article>;
+                              })}
+                            </div>
+                          </section>
+                        )}
+                      </div>
+                    ) : activeCategory === "rice" ? (
                       <div className="w-full space-y-4">
                         <div className="mx-auto flex w-full max-w-[550px] gap-3 overflow-x-auto pb-1 scrollbar-hide">
                           {choiceGroups.map((group) => {
@@ -459,17 +596,17 @@ function WeekMenuContent({
                       </div>
                     ) : (
                       <div className="flex h-full w-full flex-wrap content-center justify-center gap-3">
-                        {categoryViews.find(({ id }) => id === activeCategory)?.optionIds.flatMap((category) => (displayedMeals[period]?.[category] || []).map((food, index) => {
+                        {categoryViews.find(({ id }) => id === activeCategory)?.optionIds.flatMap((category) => (expertLunchFlow && category === "vegetarian" ? getCombinedExpertVegetarianFood(displayedMeals[period]?.[category]) : expertLunchFlow ? getExpertMenuFoods(displayedMeals[period]?.[category], category) : displayedMeals[period]?.[category] || []).map((food, index) => {
                           const name = typeof food === "string" ? food : food.name || "";
                           const nameEn = typeof food === "string" ? "" : food.nameEn || "";
                           const displayName = i18n.language === "en" ? nameEn || name : name;
                           const horizontalCard = activeCategory === "vegetarian" || activeCategory === "noodles" || activeCategory === "soup";
                           return horizontalCard ? (
-                            <article key={food._id || `${category}-${index}`} className="flex h-full min-h-32 w-full max-w-[550px] items-center justify-around gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:min-h-0 sm:h-full sm:gap-5 sm:p-4">
-                              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-orange-50 sm:h-40 sm:w-40">
+                            <article key={food._id || `${category}-${index}`} className="grid h-full min-h-32 w-full max-w-[550px] grid-cols-[96px_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:min-h-0 sm:h-full sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-5 sm:p-4">
+                              <div className="h-24 w-24 overflow-hidden rounded-xl bg-orange-50 sm:h-40 sm:w-40">
                                 <img src={typeof food === "string" ? "https://placehold.co/600" : food.image || "https://placehold.co/600"} alt={displayName} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                               </div>
-                              <div className="w-40 min-w-0 shrink-0 py-2 text-center sm:w-48">
+                              <div className="w-full min-w-0 px-1 py-2 text-center">
                                 <h3 className="break-words text-base font-semibold leading-snug text-slate-800 sm:text-lg">{displayName}</h3>
                                 {typeof food !== "string" && food.subtitle && <p className="mt-1 line-clamp-2 text-sm text-slate-500 sm:text-base">{food.subtitle}</p>}
                               </div>
@@ -522,11 +659,11 @@ function WeekMenuContent({
                           const subtitle = typeof food === "string" ? "" : food.subtitle || "";
                           const displayName = i18n.language === "en" ? nameEn || name : name;
           return (
-                            <article key={food._id || `${name}-${index}`} className="flex min-h-32 w-full max-w-[440px] items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:h-[200px] sm:min-h-0 sm:gap-5 sm:p-4">
-                              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-orange-50 sm:h-32 sm:w-32">
+                            <article key={food._id || `${name}-${index}`} className={`grid min-h-32 w-full grid-cols-[96px_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:gap-5 sm:p-4 ${period === "breakfast" ? "max-w-[550px] sm:min-h-[270px] sm:grid-cols-[160px_minmax(0,1fr)]" : "max-w-[440px] sm:h-[200px] sm:min-h-0 sm:grid-cols-[128px_minmax(0,1fr)]"}`}>
+                              <div className={`overflow-hidden rounded-xl bg-orange-50 ${period === "breakfast" ? "h-24 w-24 sm:h-40 sm:w-40" : "h-24 w-24 sm:h-32 sm:w-32"}`}>
                                 <img src={food.image || "https://placehold.co/600"} alt={displayName} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                               </div>
-                              <div className="w-40 min-w-0 shrink-0 py-2 text-center sm:w-48">
+                              <div className="w-full min-w-0 px-1 py-2 text-center">
                                 <h3 className="break-words text-base font-semibold leading-snug text-slate-800 sm:text-lg">{displayName}</h3>
                                 {subtitle && <p className="mt-1 line-clamp-2 text-sm text-slate-500 sm:text-base">{subtitle}</p>}
                               </div>

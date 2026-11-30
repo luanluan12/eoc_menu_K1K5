@@ -12,8 +12,8 @@ const GROUP_LABELS_EN = {
   vegetarian: "Vegetarian dish",
   savory_stir_fry: "Savory stir-fry",
   breakfast: "Breakfast menu",
-  main_1: "Main course · Menu 1",
-  main_2: "Main course · Menu 2",
+  main_1: "Menu 1",
+  main_2: "Menu 2",
   stir_fry: "Stir-fried dish",
 };
 
@@ -78,11 +78,11 @@ export const EXPERT_STRUCTURE = [
     labelEn: "Lunch",
     required: true,
     choiceGroups: [
-      { id: "main", label: "Món chính", labelEn: "Main course", required: true },
+      { id: "main", label: "Thực đơn", labelEn: "Menu", required: true },
     ],
     options: [
-      { id: "main_1", label: "Món chính · Thực đơn 1", choiceGroup: "main" },
-      { id: "main_2", label: "Món chính · Thực đơn 2", choiceGroup: "main" },
+      { id: "main_1", label: "Thực đơn 1", choiceGroup: "main" },
+      { id: "main_2", label: "Thực đơn 2", choiceGroup: "main" },
       { id: "stir_fry", label: "Món xào", autoSelect: true },
       { id: "soup", label: "Món canh", autoSelect: true },
       { id: "vegetarian", label: "Món chay" },
@@ -110,6 +110,22 @@ const addDish = (meals, period, optionId, value, bilingual = false) => {
   meals[period] ||= {};
   meals[period][optionId] ||= [];
   meals[period][optionId].push(dish);
+};
+
+const addExpertMenuDishes = (meals, optionId, value) => {
+  const lines = cellText(value).split("\n").map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return;
+  const names = lines[0].split(/\s+\+\s+/).map((name) => name.trim()).filter(Boolean);
+  const namesEn = lines.slice(1).join(" ").split(/\s+\+\s+/).map((name) => name.trim()).filter(Boolean);
+  meals.lunch ||= {};
+  meals.lunch[optionId] ||= [];
+  names.forEach((name, index) => meals.lunch[optionId].push({
+    name,
+    nameEn: namesEn[index] || "",
+    subtitle: "",
+    subtitleEn: "",
+    image: "",
+  }));
 };
 
 function parseEmployee(rows) {
@@ -149,11 +165,11 @@ function parseExpert(rows) {
     const breakfast = rows[3] || [];
     const lunch = rows[6 + day] || [];
     addDish(mealsByDay[day], "breakfast", "breakfast", breakfast[day + 1], true);
-    addDish(mealsByDay[day], "lunch", "main_1", lunch[1], true);
-    addDish(mealsByDay[day], "lunch", "main_2", lunch[2], true);
+    addExpertMenuDishes(mealsByDay[day], "main_1", lunch[1]);
+    addExpertMenuDishes(mealsByDay[day], "main_2", lunch[2]);
     addDish(mealsByDay[day], "lunch", "stir_fry", lunch[3], true);
     addDish(mealsByDay[day], "lunch", "soup", lunch[4], true);
-    addDish(mealsByDay[day], "lunch", "vegetarian", lunch[5], true);
+    addExpertMenuDishes(mealsByDay[day], "vegetarian", lunch[5]);
   }
   return { mealsByDay, mealStructure: EXPERT_STRUCTURE };
 }

@@ -5,6 +5,7 @@ const Menu = require("../models/Menu");
 const Order = require("../models/Order");
 const User = require("../models/User");
 const { getUnreceivedMeals } = require("../utils/mealCheckin");
+const normalizeMealStructure = require("../utils/normalizeMealStructure");
 
 // ======================================================
 // Helpers
@@ -50,6 +51,10 @@ function getDefaultMealStructure(guestType) {
     { id: "lunch", label: "Buổi trưa", required: true, options: makeOptions() },
     { id: "dinner", label: "Buổi chiều", required: false, options: makeOptions() },
   ];
+}
+
+function getMenuMealStructure(menu) {
+  return normalizeMealStructure(menu, getDefaultMealStructure(menu?.guestType));
 }
 
 function getGuestTypeLabel(value) {
@@ -232,7 +237,7 @@ function getMenuReportHeadersForDays(menuDays) {
   const seen = new Set();
 
   for (const { menu, day } of menuDays) {
-    for (const header of getMenuReportHeaders(day, menu.mealStructure)) {
+    for (const header of getMenuReportHeaders(day, getMenuMealStructure(menu))) {
       const id = `${header.type}:${header.id}`;
       if (seen.has(id)) continue;
       seen.add(id);
@@ -396,7 +401,7 @@ exports.exportDailyExcel = async (req, res) => {
     addReportHeaderKeys(headers);
     const exportStructures = Object.fromEntries(menuDays.map(({ menu }) => [
       normalizeGuestType(menu.guestType),
-      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+      getMenuMealStructure(menu),
     ]));
     const exportPeriods = [...new Map(Object.values(exportStructures).flatMap((structure) => structure.map((item) => [item.id, item]))).values()];
     const exportPeriodIds = exportPeriods.map(({ id }) => id);
@@ -923,7 +928,7 @@ exports.getDailyReport = async (req, res) => {
     reconcileReportHeaders(headers, orders, targetDate);
     const structureByGuestType = Object.fromEntries(menuDays.map(({ menu }) => [
       normalizeGuestType(menu.guestType),
-      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+      getMenuMealStructure(menu),
     ]));
     const periodConfigs = [...new Map(Object.values(structureByGuestType).flatMap((structure) => structure.map((item) => [item.id, item]))).values()];
     const optionGroups = Object.entries(structureByGuestType).flatMap(([guestType, structure]) =>
@@ -1162,12 +1167,12 @@ exports.getLeftoverReport = async (req, res) => {
     const headers = getMenuReportHeadersForDays(menuDays);
     addReportHeaderKeys(headers);
     const leftoverPeriods = [...new Map(menuDays.flatMap(({ menu }) =>
-      (menu.mealStructure || getDefaultMealStructure(menu.guestType)).map(({ id, label }) => [id, { id, label }]),
+      getMenuMealStructure(menu).map(({ id, label }) => [id, { id, label }]),
     )).values()];
     const leftoverPeriodIds = leftoverPeriods.map(({ id }) => id);
     const leftoverStructures = Object.fromEntries(menuDays.map(({ menu }) => [
       normalizeGuestType(menu.guestType),
-      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+      getMenuMealStructure(menu),
     ]));
 
     // =====================================
@@ -1481,7 +1486,7 @@ exports.getInvoiceReport = async (req, res) => {
     const invoiceMenus = await Menu.find({ week: { $in: [...new Set(orders.map((order) => order.week))] } });
     const invoiceStructures = new Map(invoiceMenus.map((menu) => [
       `${menu.week}:${normalizeGuestType(menu.guestType)}`,
-      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+      getMenuMealStructure(menu),
     ]));
 
     const rows = [];
@@ -1655,7 +1660,7 @@ exports.exportInvoiceExcel = async (req, res) => {
     const invoiceMenus = await Menu.find({ week: { $in: [...new Set(orders.map((order) => order.week))] } });
     const invoiceStructures = new Map(invoiceMenus.map((menu) => [
       `${menu.week}:${normalizeGuestType(menu.guestType)}`,
-      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+      getMenuMealStructure(menu),
     ]));
 
     const rows = [];
@@ -2158,13 +2163,13 @@ exports.exportLeftoverExcel = async (req, res) => {
     const headers = getMenuReportHeadersForDays(menuDays);
     addReportHeaderKeys(headers);
     const exportLeftoverPeriods = [...new Map(menuDays.flatMap(({ menu }) =>
-      (menu.mealStructure || getDefaultMealStructure(menu.guestType))
+      getMenuMealStructure(menu)
         .map(({ id, label }) => [id, { id, label }]),
     )).values()];
     const exportLeftoverPeriodIds = exportLeftoverPeriods.map(({ id }) => id);
     const exportLeftoverStructures = Object.fromEntries(menuDays.map(({ menu }) => [
       normalizeGuestType(menu.guestType),
-      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+      getMenuMealStructure(menu),
     ]));
 
     // =====================================

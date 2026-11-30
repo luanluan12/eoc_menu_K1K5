@@ -9,6 +9,7 @@ const sendMail = require("../utils/mail");
 const orderSuccessTemplate = require("../utils/orderSuccessTemplate");
 const { verifyOrderToken } = require("../utils/orderToken");
 const { uploadReviewImage } = require("../services/r2Storage");
+const normalizeMealStructure = require("../utils/normalizeMealStructure");
 const {
   getMealPeriodAt,
   getMealsForPeriod,
@@ -77,7 +78,7 @@ const buildOrderDays = (menu, days) => {
     throw new Error("Số ngày đặt món phải khớp với menu.");
   }
 
-  const mealStructure = menu.mealStructure || getDefaultMealStructure(menu.guestType);
+  const mealStructure = normalizeMealStructure(menu, getDefaultMealStructure(menu.guestType));
   return menu.days.map((menuDay, dayIndex) => {
     if (menuDay.orderingClosed) {
       return { date: menuDay.date, mains: [], selections: {}, drink: null, soup: null };
