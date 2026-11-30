@@ -60,6 +60,7 @@ async function translateMenuDays(days, previousDays = []) {
 
   const namesToTranslate = [...new Set(targets.map((dish) => dish.name.trim()))];
   const translatedNames = new Map();
+  const failedNames = new Set();
   let nextNameIndex = 0;
   const workers = Array.from(
     { length: Math.min(TRANSLATION_CONCURRENCY, namesToTranslate.length) },
@@ -67,14 +68,24 @@ async function translateMenuDays(days, previousDays = []) {
       while (nextNameIndex < namesToTranslate.length) {
         const name = namesToTranslate[nextNameIndex];
         nextNameIndex += 1;
-        translatedNames.set(name, await translateText(name));
+        try {
+          translatedNames.set(name, await translateText(name));
+        } catch {
+          // Translation is a convenience; an unavailable free API must not block menu saves.
+          failedNames.add(name);
+        }
       }
     },
   );
   await Promise.all(workers);
 
+  if (failedNames.size) {
+    console.warn(`Menu translation unavailable for ${failedNames.size} name(s); keeping original text.`);
+  }
+
   targets.forEach((dish) => {
-    dish.nameEn = translatedNames.get(dish.name.trim()) || dish.name;
+    const name = dish.name.trim();
+    if (!failedNames.has(name)) dish.nameEn = translatedNames.get(name) || dish.name;
   });
   return days;
 }

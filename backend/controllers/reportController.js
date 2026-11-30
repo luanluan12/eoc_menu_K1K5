@@ -112,6 +112,7 @@ function getFoodName(day) {
 
 const mealGroupLabels = {
   rice: "Món cơm",
+  stir_fry: "Món xào",
   vegetarian: "Món chay",
   noodles: "Món nước",
   soup: "Món soup",
@@ -122,7 +123,9 @@ function getMealGroupId(optionOrId) {
   if (!optionOrId) return "";
   const option = typeof optionOrId === "object" ? optionOrId : null;
   if (option?.autoSelect && option.id !== "breakfast") return "";
-  if (option?.choiceGroup) return "rice";
+  if (option?.choiceGroup === "main") return "rice";
+  if (option?.choiceGroup === "stir_fry") return "stir_fry";
+  if (option?.choiceGroup) return option.choiceGroup;
   const id = option?.id || optionOrId;
   if (["side_dish", "soup"].includes(id) && option?.autoSelect) return "";
   if (id === "porridge") return "soup";

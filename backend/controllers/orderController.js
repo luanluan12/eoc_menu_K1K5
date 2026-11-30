@@ -68,6 +68,22 @@ const saveNewOrCancelledOrder = async ({ existingOrder, userId, menu, days }) =>
   return order;
 };
 
+const sendOrderConfirmation = async ({ user, menu, order }) => {
+  try {
+    const language = (user.language || "vi").toLowerCase();
+    await sendMail({
+      to: user.email,
+      subject: language === "en"
+        ? `Meal order confirmed for ${menu.week}`
+        : `Xác nhận đặt món ${menu.week}`,
+      html: orderSuccessTemplate(user, order, language),
+    });
+  } catch (error) {
+    // The order is already committed; email provider failure must not report the order as failed.
+    console.error("Order saved, but confirmation email failed:", error.message);
+  }
+};
+
 // ===========================================
 // Build Order Days
 // Dùng chung cho Create / Update / Invite
@@ -347,16 +363,7 @@ exports.createOrder = async (req, res) => {
     }
     const user = await User.findById(userId);
 
-    const language = (user.language || "vi").toLowerCase();
-
-    await sendMail({
-      to: user.email,
-      subject:
-        language === "en"
-          ? `Meal order confirmed for ${menu.week}`
-          : `Xác nhận đặt món ${menu.week}`,
-      html: orderSuccessTemplate(user, order, language),
-    });
+    await sendOrderConfirmation({ user, menu, order });
 
     return res.status(201).json({
       success: true,
@@ -460,16 +467,7 @@ exports.createOrderFromInvite = async (
       });
     }
 
-    const language = (user.language || "vi").toLowerCase();
-
-    await sendMail({
-      to: user.email,
-      subject:
-        language === "en"
-          ? `Meal order confirmed for ${menu.week}`
-          : `Xác nhận đặt món ${menu.week}`,
-      html: orderSuccessTemplate(user, order, language),
-    });
+    await sendOrderConfirmation({ user, menu, order });
 
     return res.status(201).json({
       success: true,

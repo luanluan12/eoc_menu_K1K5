@@ -58,9 +58,7 @@ function MenuWeekCreate() {
 
         catch (err) {
 
-            console.log(err.response);
-
-    console.log(err.response.data);
+            console.error(err);
 
             toast.error(
 
