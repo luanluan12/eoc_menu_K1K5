@@ -42,9 +42,10 @@ const mainSelectionSchema = new mongoose.Schema({
 
     },
 
-    mealPeriod: { type: String, enum: ["lunch", "dinner", ""], default: "" },
+    mealPeriod: { type: String, enum: ["breakfast", "lunch", "dinner", ""], default: "" },
 
-    category: { type: String, enum: ["rice", "vegetarian", "noodles", "soup", ""], default: "" }
+    category: { type: String, default: "" },
+    categoryLabel: { type: String, default: "" }
 
 }, {
 
@@ -170,10 +171,7 @@ const orderDaySchema = new mongoose.Schema({
 
     },
 
-    selections: {
-        lunch: { type: String, enum: ["rice", "vegetarian", "noodles", "soup", ""], default: "" },
-        dinner: { type: String, enum: ["rice", "vegetarian", "noodles", "soup", ""], default: "" },
-    },
+    selections: { type: mongoose.Schema.Types.Mixed, default: {} },
 
     drink: {
 
@@ -196,6 +194,8 @@ const orderDaySchema = new mongoose.Schema({
 },
 receivedLunch: { type: Boolean, default: false },
 receivedLunchAt: { type: Date, default: null },
+receivedBreakfast: { type: Boolean, default: false },
+receivedBreakfastAt: { type: Date, default: null },
 receivedDinner: { type: Boolean, default: false },
 receivedDinnerAt: { type: Date, default: null },
 

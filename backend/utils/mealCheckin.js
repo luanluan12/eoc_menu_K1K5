@@ -2,10 +2,11 @@ const moment = require("moment-timezone");
 
 const TIME_ZONE = "Asia/Ho_Chi_Minh";
 
-function getMealPeriodAt(date = new Date()) {
+function getMealPeriodAt(date = new Date(), guestType = "employee") {
   const localTime = moment(date).tz(TIME_ZONE);
   const minutes = localTime.hours() * 60 + localTime.minutes();
 
+  if (guestType === "expert" && minutes >= 5 * 60 && minutes < 9 * 60) return "breakfast";
   if (minutes >= 6 * 60 && minutes < 15 * 60) return "lunch";
   if (minutes >= 15 * 60 && minutes < 21 * 60) return "dinner";
   return null;
@@ -48,13 +49,14 @@ function getOrderedMealPeriods(day) {
 }
 
 function getLegacyReceivedPeriod(day) {
-  if (!day.received || day.receivedLunch || day.receivedDinner) return null;
+  if (!day.received || day.receivedBreakfast || day.receivedLunch || day.receivedDinner) return null;
   if (!day.receivedAt) return "all";
 
   return getMealPeriodAt(day.receivedAt) || "all";
 }
 
 function isPeriodReceived(day, period) {
+  if (period === "breakfast" && day.receivedBreakfast) return true;
   if (period === "lunch" && day.receivedLunch) return true;
   if (period === "dinner" && day.receivedDinner) return true;
 
@@ -65,8 +67,8 @@ function isPeriodReceived(day, period) {
 function getReceivedPeriods(day) {
   const periods = [];
 
-  for (const period of ["lunch", "dinner"]) {
-    const isReceived = period === "lunch" ? day.receivedLunch : day.receivedDinner;
+  for (const period of ["breakfast", "lunch", "dinner"]) {
+    const isReceived = period === "breakfast" ? day.receivedBreakfast : period === "lunch" ? day.receivedLunch : day.receivedDinner;
     if (isReceived) periods.push(period);
   }
 
@@ -102,7 +104,7 @@ function getUnreceivedMeals(day) {
 }
 
 function hasAnyReceivedPeriod(day) {
-  return day.received || day.receivedLunch || day.receivedDinner;
+  return day.received || day.receivedBreakfast || day.receivedLunch || day.receivedDinner;
 }
 
 function markPeriodReceived(day, period, receivedAt = new Date()) {
@@ -117,7 +119,10 @@ function markPeriodReceived(day, period, receivedAt = new Date()) {
     day.receivedDinnerAt = day.receivedAt || receivedAt;
   }
 
-  if (period === "lunch") {
+  if (period === "breakfast") {
+    day.receivedBreakfast = true;
+    day.receivedBreakfastAt = receivedAt;
+  } else if (period === "lunch") {
     day.receivedLunch = true;
     day.receivedLunchAt = receivedAt;
   } else {
@@ -131,7 +136,7 @@ function markPeriodReceived(day, period, receivedAt = new Date()) {
     orderedPeriods.every((orderedPeriod) => isPeriodReceived(day, orderedPeriod));
 
   if (day.received) {
-    const receivedTimes = [day.receivedLunchAt, day.receivedDinnerAt]
+    const receivedTimes = [day.receivedBreakfastAt, day.receivedLunchAt, day.receivedDinnerAt]
       .filter(Boolean)
       .map((value) => new Date(value).getTime());
     day.receivedAt = receivedTimes.length

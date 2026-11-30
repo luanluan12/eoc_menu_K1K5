@@ -81,7 +81,7 @@ function OrderDetailModal({
                     />
 
                     <div className="flex-1 text-sm sm:text-base">
-                      {dish.mealPeriod === "lunch" ? "[Trưa] " : dish.mealPeriod === "dinner" ? "[Chiều] " : ""}{dish.category ? `${({ rice: "Món cơm", vegetarian: "Món chay", noodles: "Món nước", soup: "Món soup" })[dish.category]} · ` : ""}{i18n.language === "en" ? (dish.nameEn || dish.name) : dish.name}
+                      {dish.mealPeriod === "breakfast" ? "[Sáng] " : dish.mealPeriod === "lunch" ? "[Trưa] " : dish.mealPeriod === "dinner" ? "[Chiều] " : ""}{dish.category ? `${dish.categoryLabel || ({ rice: "Món cơm", vegetarian: "Món chay", noodles: "Món nước", soup: "Món soup" })[dish.category] || dish.category} · ` : ""}{i18n.language === "en" ? (dish.nameEn || dish.name) : dish.name}
                     </div>
 
                     <div className="font-semibold">x{dish.quantity}</div>

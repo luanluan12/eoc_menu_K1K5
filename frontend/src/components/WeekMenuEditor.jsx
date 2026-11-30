@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { FileSpreadsheet } from "lucide-react";
 
 import DayMenuEditor from "./DayMenuEditor";
+import { EMPLOYEE_STRUCTURE, EXPERT_STRUCTURE, importMenuExcel } from "../utils/menuExcelImporter";
 
 function WeekMenuEditor({
   initialData = null,
@@ -25,11 +27,16 @@ function WeekMenuEditor({
   const [allowedWeek, setAllowedWeek] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [importedWeek, setImportedWeek] = useState("");
+  const [mealStructure, setMealStructure] = useState(null);
+  const [excelImporting, setExcelImporting] = useState(false);
+  const excelInputRef = useRef(null);
+  const resolvedMealStructure = mealStructure || (guestType === "expert" ? EXPERT_STRUCTURE : EMPLOYEE_STRUCTURE);
   useEffect(() => {
     if (!initialData) return;
 
     setWeek(initialData.week);
     setGuestType(initialData.guestType === "expert" ? "expert" : "employee");
+    setMealStructure(initialData.mealStructure || null);
 
     setOpenTime(initialData.openTime ? initialData.openTime.slice(0, 16) : "");
 
@@ -281,6 +288,27 @@ function WeekMenuEditor({
     setDays(clone);
   };
 
+  const handleExcelImport = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      setExcelImporting(true);
+      const imported = await importMenuExcel(file, guestType);
+      setDays((currentDays) => currentDays.map((day, index) => ({
+        ...day,
+        meals: imported.mealsByDay[index] || {},
+      })));
+      setMealStructure(imported.mealStructure);
+      setCurrentDay(0);
+      setImportedWeek("");
+    } catch (error) {
+      alert(error.message || "Không thể đọc file Excel menu.");
+    } finally {
+      setExcelImporting(false);
+    }
+  };
+
   const importMenu = (menu) => {
     setDays((currentDays) =>
       currentDays.map((day, index) => {
@@ -313,6 +341,7 @@ function WeekMenuEditor({
       }),
     );
     setCurrentDay(0);
+    setMealStructure(menu.mealStructure || null);
     setImportedWeek(menu.week);
     setHistoryOpen(false);
   };
@@ -330,25 +359,33 @@ function WeekMenuEditor({
       return;
     }
 
-    const categories = ["rice", "vegetarian", "noodles", "soup"];
     for (const [dayIndex, day] of days.entries()) {
-      const itemsFor = (period) => categories.flatMap((category) =>
+      const itemsFor = (period) => (resolvedMealStructure.find((item) => item.id === period)?.options || []).flatMap(({ id: category }) =>
         (day.meals?.[period]?.[category] || []).map((dish) =>
           typeof dish === "string" ? { name: dish, image: "" } : dish,
         ),
       );
-      const lunchItems = itemsFor("lunch").filter((dish) => dish.name?.trim() || dish.image);
-
-      if (lunchItems.length === 0) {
-        alert(`Ngày ${dayIndex + 1} (${day.name}): Buổi trưa cần ít nhất một món.`);
-        return;
-      }
-
-      for (const period of ["lunch", "dinner"]) {
+      for (const periodConfig of resolvedMealStructure) {
+        const period = periodConfig.id;
+        const periodItems = itemsFor(period).filter((dish) => dish.name?.trim() || dish.image);
+        for (const group of periodConfig.choiceGroups || []) {
+          if (group.required && (periodConfig.required || periodItems.length > 0)) {
+            const availableOptionCount = periodConfig.options.filter((option) => option.choiceGroup === group.id)
+              .filter((option) => (day.meals?.[period]?.[option.id] || []).some((dish) => dish.name?.trim())).length;
+            if (availableOptionCount < 2) {
+              alert(`Ngày ${dayIndex + 1} (${day.name}): ${group.label} cần đủ 2 lựa chọn có món.`);
+              return;
+            }
+          }
+        }
+        if (periodConfig.required && periodItems.length === 0) {
+          alert(`Ngày ${dayIndex + 1} (${day.name}): ${periodConfig.label} cần ít nhất một món.`);
+          return;
+        }
         for (const dish of itemsFor(period)) {
           if (!dish.name?.trim() && !dish.image) continue;
-          if (!dish.name?.trim() || !dish.image) {
-            alert(`Ngày ${dayIndex + 1} (${day.name}): Mỗi món ${period === "lunch" ? "buổi trưa" : "buổi chiều"} phải có tên và ảnh.`);
+          if (!dish.name?.trim()) {
+            alert(`Ngày ${dayIndex + 1} (${day.name}): Mỗi món trong ${periodConfig.label} cần có tên.`);
             return;
           }
         }
@@ -364,6 +401,7 @@ function WeekMenuEditor({
     formData.append("week", week);
 
     formData.append("guestType", guestType);
+    formData.append("mealStructure", JSON.stringify(resolvedMealStructure));
 
     formData.append(
       "year",
@@ -439,10 +477,12 @@ function WeekMenuEditor({
         : [],
 
       desserts: [],
-      meals: Object.fromEntries(["lunch", "dinner"].map((period) => [period, Object.fromEntries(["rice", "vegetarian", "noodles", "soup"].map((category) => [category, (day.meals?.[period]?.[category] || []).map((dish) => ({
+      meals: Object.fromEntries(resolvedMealStructure.map(({ id: period, options }) => [period, Object.fromEntries(options.map(({ id: category }) => [category, (day.meals?.[period]?.[category] || []).map((dish) => ({
         _id: dish._id,
         name: typeof dish === "string" ? dish : dish.name || "",
         nameEn: dish.nameEn || "",
+        subtitle: dish.subtitle || "",
+        subtitleEn: dish.subtitleEn || "",
         image: dish.image instanceof File ? "" : dish.image || "",
         imagePublicId: dish.imagePublicId || "",
       }))]))])),
@@ -491,8 +531,8 @@ function WeekMenuEditor({
         );
       }
 
-      ["lunch", "dinner"].forEach((period) => {
-        ["rice", "vegetarian", "noodles", "soup"].forEach((category) => {
+      resolvedMealStructure.forEach(({ id: period, options }) => {
+        options.forEach(({ id: category }) => {
           (day.meals?.[period]?.[category] || []).forEach((dish, dishIndex) => {
             if (dish.image instanceof File) {
               formData.append(`meal_${dayIndex}_${period}_${category}_${dishIndex}_image`, dish.image);
@@ -514,13 +554,21 @@ function WeekMenuEditor({
           <select
             value={guestType}
             disabled={!!initialData}
-            onChange={(event) => setGuestType(event.target.value)}
+            onChange={(event) => { setGuestType(event.target.value); setMealStructure(null); setImportedWeek(""); setDays((currentDays) => currentDays.map((day) => ({ ...day, meals: {} }))); }}
             aria-label="Loại user của menu"
             className="w-full rounded-xl border p-3 sm:w-56"
           >
             <option value="employee">Menu cho Nhân viên</option>
             <option value="expert">Menu cho Chuyên gia</option>
           </select>
+          {!initialData && (
+            <>
+              <input ref={excelInputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleExcelImport} />
+              <button type="button" onClick={() => excelInputRef.current?.click()} disabled={excelImporting} className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60 sm:w-auto">
+                <FileSpreadsheet size={18} />{excelImporting ? "Đang đọc Excel..." : "Import Excel"}
+              </button>
+            </>
+          )}
           <input
             type="week"
             value={week}
@@ -565,6 +613,11 @@ function WeekMenuEditor({
             </div>
           )}
         </div>
+        {!initialData && (
+          <p className="mt-3 text-sm text-slate-500">
+            Import sẽ nạp tên món và nhóm món theo Excel. Ảnh món là tùy chọn, có thể bổ sung trong từng ô món.
+          </p>
+        )}
 
         {importedWeek && (
           <p className="mt-3 text-sm text-blue-700">
@@ -614,7 +667,7 @@ function WeekMenuEditor({
           {/* RIGHT */}
 
           <div className="rounded-2xl bg-white p-4 shadow sm:p-6 lg:p-8">
-            <DayMenuEditor day={days[currentDay]} onChange={updateDay} />
+            <DayMenuEditor day={days[currentDay]} onChange={updateDay} mealStructure={resolvedMealStructure} />
           </div>
         </div>
       )}

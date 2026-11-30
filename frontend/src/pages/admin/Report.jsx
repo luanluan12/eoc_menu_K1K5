@@ -230,37 +230,43 @@ function TabButton({ active, color, onClick, children }) {
 }
 
 function DailyReport({ report }) {
+  const periods = report.periods?.length
+    ? report.periods
+    : [{ id: "lunch", label: "Buổi trưa" }, { id: "dinner", label: "Buổi chiều" }];
   return (
     <div className="space-y-10">
-      {["lunch", "dinner"].map((period) => (
-        <DailyPeriodReport key={period} report={report} period={period} />
+      {periods.map((period) => (
+        <DailyPeriodReport key={period.id} report={report} period={period.id} periodLabel={period.label} />
       ))}
     </div>
   );
 }
 
-function DailyPeriodReport({ report, period }) {
+function DailyPeriodReport({ report, period, periodLabel: configuredPeriodLabel }) {
   const headers = report.headers.filter(
     (header) => (header.mealPeriod || "lunch") === period,
   );
   const rows = report.rows.filter((row) =>
     headers.some((header) => Number(row.items[header.key || header.name]) > 0),
   );
-  const periodLabel = period === "lunch" ? "Buổi trưa" : "Buổi chiều";
+  const periodLabel = configuredPeriodLabel || ({ breakfast: "Buổi sáng", lunch: "Buổi trưa", dinner: "Buổi chiều" })[period] || period;
   const guestTypeLabel = (guestType) =>
     guestType === "employee" ? "Nhân viên" : guestType === "expert" ? "Chuyên gia" : "Chưa cập nhật";
-  const optionLabels = [
-    ["rice", "Món cơm"],
-    ["vegetarian", "Món chay"],
-    ["noodles", "Món nước"],
-    ["soup", "Món soup"],
-  ];
-  const getSelectionLabel = (category) =>
-    optionLabels.find(([key]) => key === category)?.[1] || "Không chọn";
-  const totalSelectedParts = optionLabels.reduce(
-    (total, [key]) => total + Number(report.optionTotals?.[period]?.[key] || 0),
-    0,
-  );
+  const optionGroups = report.optionGroups?.filter((group) => group.period === period) || [];
+  const uniqueOptions = [...new Map(optionGroups.map(({ id, label }) => [id, { id, label }])).values()];
+  const guestTypes = [["employee", "Nhân viên"], ["expert", "Chuyên gia"]]
+    .filter(([type]) => optionGroups.some((group) => group.guestType === type));
+  const totalSelectedParts = report.periodMealTotals?.[period]
+    ?? Object.values(report.optionTotals?.[period] || {}).reduce((sum, value) => sum + Number(value || 0), 0);
+  const getSelectionLabel = (categories, guestType) => {
+    const selected = Array.isArray(categories) ? categories : categories ? [categories] : [];
+    const labels = selected.map((category) => {
+      const option = optionGroups.find((group) => group.guestType === guestType && group.id === category)
+        || uniqueOptions.find((group) => group.id === category);
+      return option ? `${option.choiceGroupLabel ? `${option.choiceGroupLabel}: ` : ""}${option.label}` : category;
+    });
+    return labels.join(" · ") || "Không chọn";
+  };
 
   if (headers.length === 0) {
     return (
@@ -280,37 +286,40 @@ function DailyPeriodReport({ report, period }) {
           <h2 className="text-lg font-bold text-slate-800">Số phần theo nhóm món</h2>
           <p className="mt-1 text-sm text-slate-500">Mỗi người chọn một nhóm món; thống kê tổng số phần theo nhóm cho {periodLabel.toLowerCase()}.</p>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <div className="rounded-2xl border border-orange-200 bg-orange-100 p-4">
             <p className="text-sm font-semibold text-orange-800">Tổng số phần</p>
             <strong className="mt-2 block text-2xl text-orange-900">{totalSelectedParts}</strong>
             <span className="text-xs text-orange-800">{periodLabel}</span>
           </div>
-          {optionLabels.map(([key, label]) => (
-            <div key={key} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          {uniqueOptions.map(({ id, label }) => (
+            <div key={id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <p className="text-sm font-semibold text-slate-500">{label}</p>
-              <strong className="mt-2 block text-2xl text-slate-900">{report.optionTotals?.[period]?.[key] || 0}</strong>
+              <strong className="mt-2 block text-2xl text-slate-900">{report.optionTotals?.[period]?.[id] || 0}</strong>
               <span className="text-xs text-slate-500">phần</span>
             </div>
           ))}
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {[["employee", "Nhân viên"], ["expert", "Chuyên gia"]].map(([type, label]) => (
+          {guestTypes.map(([type, label]) => {
+            const options = [...new Map(optionGroups.filter((group) => group.guestType === type).map(({ id, label: optionLabel }) => [id, { id, label: optionLabel }])).values()];
+            const totals = report.optionTotalsByGuestType?.[type]?.[period] || {};
+            return (
             <div key={type} className="rounded-2xl border border-orange-100 bg-orange-50 p-4">
               <p className="mb-3 font-bold text-slate-800">{label}</p>
               <p className="mb-3 text-sm text-slate-600">
-                Tổng: <strong className="text-slate-900">{optionLabels.reduce((total, [key]) => total + Number(report.optionTotalsByGuestType?.[type]?.[period]?.[key] || 0), 0)}</strong> phần
+                Tổng suất: <strong className="text-slate-900">{report.periodMealTotalsByGuestType?.[type]?.[period] ?? Object.values(totals).reduce((sum, value) => sum + Number(value || 0), 0)}</strong>
               </p>
               <div className="grid grid-cols-2 gap-2 text-sm">
-                {optionLabels.map(([key, categoryLabel]) => (
-                  <div key={key} className="flex justify-between gap-2 text-slate-600">
+                {options.map(({ id, label: categoryLabel }) => (
+                  <div key={id} className="flex justify-between gap-2 text-slate-600">
                     <span>{categoryLabel}</span>
-                    <strong className="text-slate-900">{report.optionTotalsByGuestType?.[type]?.[period]?.[key] || 0}</strong>
+                    <strong className="text-slate-900">{totals[id] || 0}</strong>
                   </div>
                 ))}
               </div>
             </div>
-          ))}
+          );})}
         </div>
       </section>
       <section>
@@ -495,7 +504,7 @@ function DailyPeriodReport({ report, period }) {
 
                   <td className="px-4 py-3 text-center">
                     <span className="rounded-full bg-orange-100 px-3 py-1 text-sm font-semibold text-orange-800">
-                      {getSelectionLabel(row.selections?.[period])}
+                      {getSelectionLabel(row.selections?.[period], row.guestType)}
                     </span>
                   </td>
 
@@ -551,7 +560,7 @@ function DailyPeriodReport({ report, period }) {
               <div className="border-b border-slate-100 px-5 py-4 text-sm">
                 <p className="text-xs text-slate-500">Nhóm món đã chọn · {periodLabel}</p>
                 <span className="mt-1 inline-flex rounded-full bg-orange-100 px-3 py-1 font-semibold text-orange-800">
-                  {getSelectionLabel(row.selections?.[period])}
+                  {getSelectionLabel(row.selections?.[period], row.guestType)}
                 </span>
               </div>
 
@@ -574,6 +583,9 @@ function DailyPeriodReport({ report, period }) {
 }
 
 function LeftoverReport({ leftover }) {
+  const periods = leftover.periods?.length
+    ? leftover.periods
+    : [{ id: "lunch", label: "Buổi trưa" }, { id: "dinner", label: "Buổi chiều" }];
   return (
     <div className="space-y-10">
       <section className="grid gap-3 sm:grid-cols-2">
@@ -583,21 +595,21 @@ function LeftoverReport({ leftover }) {
             <div key={type} className="rounded-2xl border border-orange-100 bg-orange-50 p-4">
               <p className="font-bold text-slate-800">{label}</p>
               <p className="mt-1 text-sm text-slate-600">
-                Chưa nhận: {summary.users || 0} người · Trưa: {summary.lunchUsers || 0} · Chiều: {summary.dinnerUsers || 0}
+                Chưa nhận: {summary.users || 0} người · {periods.map(({ id, label }) => `${label}: ${summary[`${id}Users`] || 0}`).join(" · ")}
               </p>
             </div>
           );
         })}
       </section>
-      {["lunch", "dinner"].map((period) => (
-        <LeftoverPeriodReport key={period} leftover={leftover} period={period} />
+      {periods.map(({ id, label }) => (
+        <LeftoverPeriodReport key={id} leftover={leftover} period={id} periodLabel={label} />
       ))}
     </div>
   );
 }
 
-function LeftoverPeriodReport({ leftover, period }) {
-  const periodLabel = period === "lunch" ? "Buổi trưa" : "Buổi chiều";
+function LeftoverPeriodReport({ leftover, period, periodLabel: configuredPeriodLabel }) {
+  const periodLabel = configuredPeriodLabel || ({ breakfast: "Buổi sáng", lunch: "Buổi trưa", dinner: "Buổi chiều" })[period] || period;
   const guestTypeLabel = (type) => type === "expert" ? "Chuyên gia" : "Nhân viên";
   const periodLeftovers = leftover.leftovers.filter(
     (item) => (item.mealPeriod || "lunch") === period,
@@ -642,7 +654,7 @@ function LeftoverPeriodReport({ leftover, period }) {
                   <tr key={item.key || item.name} className="border-b">
                     <td className="px-4 py-3">{item.name}</td>
                     <td className="px-4 py-3 text-center">
-                      {getType(item.type, item.category)}
+                      {item.categoryLabel || getType(item.type, item.category)}
                     </td>
                     <td className="px-4 py-3 text-center font-bold text-red-600">
                       {item.quantity}
@@ -665,7 +677,7 @@ function LeftoverPeriodReport({ leftover, period }) {
               <div className="min-w-0">
                 <p className="truncate font-bold text-slate-800">{item.name}</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  {getType(item.type, item.category)}
+                  {item.categoryLabel || getType(item.type, item.category)}
                 </p>
               </div>
 
@@ -789,6 +801,11 @@ function LeftoverPeriodReport({ leftover, period }) {
                       <td className="px-4 py-3 text-center">{guestTypeLabel(user.guestType)}</td>
                       <td className="px-4 py-3 text-center">{user.company || "Chưa cập nhật"}</td>
                       <td className="px-4 py-3">
+                        <div className="mb-2 flex flex-wrap gap-2">
+                          {(user.groupsByPeriod?.[period] || []).map((group) => (
+                            <span key={group.id} className="rounded-full bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-800">{group.label}</span>
+                          ))}
+                        </div>
                         <div className="flex flex-wrap gap-2">
                           {user.foodsByPeriod[period].map((food, foodIndex) => (
                             <FoodTag key={foodIndex} food={food} />
@@ -831,6 +848,11 @@ function LeftoverPeriodReport({ leftover, period }) {
                 <div className="mt-4">
                   <p className="mb-2 text-sm text-slate-500">Đã đặt món</p>
 
+                  <div className="mb-2 flex flex-wrap gap-2">
+                    {(user.groupsByPeriod?.[period] || []).map((group) => (
+                      <span key={group.id} className="rounded-full bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-800">{group.label}</span>
+                    ))}
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     {user.foodsByPeriod[period].map((food, foodIndex) => (
                       <FoodTag key={foodIndex} food={food} />

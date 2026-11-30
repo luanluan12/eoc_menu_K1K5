@@ -208,7 +208,7 @@ function CheckinQrModal({ open, onClose }) {
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <div className="mb-2 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
-                                {item.mealPeriod === "lunch" ? "Buổi trưa" : "Buổi chiều"}
+                                {item.mealPeriod === "breakfast" ? "Buổi sáng" : item.mealPeriod === "lunch" ? "Buổi trưa" : "Buổi chiều"}
                               </div>
                               {item.isNew && (
                                 <div className="mb-2 inline-flex animate-pulse items-center gap-2 rounded-full bg-blue-600 px-3 py-1 text-xs font-extrabold text-white">
@@ -239,7 +239,7 @@ function CheckinQrModal({ open, onClose }) {
                           <div className="mt-3 space-y-1 border-t pt-3 text-base text-xl font-medium text-slate-700">
                             {item.mains?.map((food, i) => (
                               <div key={i}>
-                                {food.mealPeriod === "lunch" ? "[Trưa] " : food.mealPeriod === "dinner" ? "[Chiều] " : ""}{i18n.language === "en" ? (food.nameEn || food.name) : food.name}
+                                {food.mealPeriod === "breakfast" ? (i18n.language === "en" ? "[Breakfast] " : "[Sáng] ") : food.mealPeriod === "lunch" ? "[Trưa] " : food.mealPeriod === "dinner" ? "[Chiều] " : ""}{i18n.language === "en" ? (food.nameEn || food.name) : food.name}
                                 {food.quantity > 1 && ` × ${food.quantity}`}
                               </div>
                             ))}

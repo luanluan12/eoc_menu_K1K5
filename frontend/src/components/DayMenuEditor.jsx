@@ -12,8 +12,12 @@ const MEAL_GROUPS = [
   ["soup", "Món soup"],
 ];
 
-function FlexibleMealsEditor({ day, onChange }) {
+function FlexibleMealsEditor({ day, onChange, mealStructure = null }) {
   const meals = day.meals || { lunch: {}, dinner: {} };
+  const periods = mealStructure || [
+    { id: "lunch", label: "Buổi trưa", required: true, options: MEAL_GROUPS.map(([id, label]) => ({ id, label })) },
+    { id: "dinner", label: "Buổi chiều", required: false, options: MEAL_GROUPS.map(([id, label]) => ({ id, label })) },
+  ];
   const update = (period, category, index, value) => {
     const next = { ...meals, [period]: { ...(meals[period] || {}) } };
     const list = [...(next[period][category] || [])];
@@ -32,10 +36,10 @@ function FlexibleMealsEditor({ day, onChange }) {
     onChange({ ...day, meals: next });
   };
   return <div className="space-y-6">
-    {[["lunch", "Buổi trưa"], ["dinner", "Buổi chiều"]].map(([period, label]) => <section key={period} className="rounded-2xl border p-4 sm:p-6">
-      <h2 className="mb-5 text-xl font-bold text-slate-800">{label} <span className={`text-sm font-semibold ${period === "lunch" ? "text-red-600" : "text-slate-500"}`}>{period === "lunch" ? "(bắt buộc · cần tên và ảnh)" : "(không bắt buộc)"}</span></h2>
+    {periods.map(({ id: period, label, required, autoSelect, options }) => <section key={period} className="rounded-2xl border p-4 sm:p-6">
+      <h2 className="mb-5 text-xl font-bold text-slate-800">{label} <span className={`text-sm font-semibold ${required ? "text-red-600" : "text-slate-500"}`}>{autoSelect ? "(tự đăng ký khi đặt ngày)" : required ? "(bắt buộc · cần tên và ảnh)" : "(không bắt buộc)"}</span></h2>
       <div className="grid gap-5 md:grid-cols-2">
-        {MEAL_GROUPS.map(([category, title]) => <div key={category} className="rounded-xl bg-slate-50 p-4">
+        {options.map(({ id: category, label: title }) => <div key={category} className="rounded-xl bg-slate-50 p-4">
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="font-semibold">{title}</h3><button type="button" onClick={() => add(period, category)} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">+ Thêm món</button></div>
           {(meals[period]?.[category] || []).map((dish, index) => <div className="relative mb-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 pr-11" key={dish._id || index}>
             {(dish.preview || (typeof dish.image === "string" && dish.image)) ? (
@@ -64,7 +68,8 @@ function DayMenuEditor({
 
     day,
 
-    onChange
+    onChange,
+    mealStructure = null
 
 }) {
 
@@ -298,7 +303,7 @@ function DayMenuEditor({
 
         <div className="space-y-6 lg:space-y-12">
 
-            {day.meals ? <FlexibleMealsEditor day={day} onChange={onChange} /> : <>
+            {day.meals ? <FlexibleMealsEditor day={day} onChange={onChange} mealStructure={mealStructure} /> : <>
             {/* MAIN */}
 
             <MainSection

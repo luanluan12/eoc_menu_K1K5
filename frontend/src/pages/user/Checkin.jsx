@@ -140,9 +140,11 @@ function Checkin() {
 
             <div className="mb-4">
               <span className="font-semibold">{t("meal_period")}:</span>{" "}
-              {checkinData.mealPeriod === "lunch"
-                ? t("meal_lunch")
-                : t("meal_dinner")}
+              {checkinData.mealPeriod === "breakfast"
+                ? i18n.language === "en" ? "Breakfast" : "Buổi sáng"
+                : checkinData.mealPeriod === "lunch"
+                  ? t("meal_lunch")
+                  : t("meal_dinner")}
             </div>
 
             <div className="font-semibold mb-2">{t("meal_list")}</div>
@@ -150,7 +152,7 @@ function Checkin() {
             <ul className="space-y-2">
               {checkinData.mains.map((m, i) => (
                 <li key={i}>
-                  {m.mealPeriod === "lunch" ? "[Trưa] " : m.mealPeriod === "dinner" ? "[Chiều] " : ""}{i18n.language === "en" ? (m.nameEn || m.name) : m.name}
+                  {m.mealPeriod === "breakfast" ? (i18n.language === "en" ? "[Breakfast] " : "[Sáng] ") : m.mealPeriod === "lunch" ? "[Trưa] " : m.mealPeriod === "dinner" ? "[Chiều] " : ""}{i18n.language === "en" ? (m.nameEn || m.name) : m.name}
                   {m.quantity > 1 && ` x${m.quantity}`}
                 </li>
               ))}

@@ -240,7 +240,7 @@ function History() {
                           key={dish.dishId || dish.name}
                           dish={dish}
                           quantity={dish.quantity}
-                          type={`${dish.mealPeriod === "lunch" ? "Trưa" : dish.mealPeriod === "dinner" ? "Chiều" : t("main_dish")} · ${({ rice: "Món cơm", vegetarian: "Món chay", noodles: "Món nước", soup: "Món soup" })[dish.category] || t("main_dish")}`}
+                          type={`${dish.mealPeriod === "breakfast" ? "Sáng" : dish.mealPeriod === "lunch" ? "Trưa" : dish.mealPeriod === "dinner" ? "Chiều" : t("main_dish")} · ${dish.categoryLabel || ({ rice: "Món cơm", vegetarian: "Món chay", noodles: "Món nước", soup: "Món soup" })[dish.category] || t("main_dish")}`}
                         />
                       ))}
 

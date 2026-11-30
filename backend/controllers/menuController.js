@@ -12,10 +12,10 @@ const { translateMenuDays } = require("../utils/freeTranslate");
 
 const normalizeMeals = async (meals = {}, resolveImage = async (_period, _category, _index, item) => ({ image: item?.image || "", imagePublicId: item?.imagePublicId || "" })) => {
   const result = {};
-  for (const period of ["lunch", "dinner"]) {
+  for (const [period, groups] of Object.entries(meals || {})) {
     result[period] = {};
-    for (const category of ["rice", "vegetarian", "noodles", "soup"]) {
-      result[period][category] = await Promise.all((meals?.[period]?.[category] || []).map(async (item, index) => {
+    for (const [category, items] of Object.entries(groups || {})) {
+      result[period][category] = await Promise.all((items || []).map(async (item, index) => {
         const imageInfo = await resolveImage(period, category, index, item);
         return {
           _id: item?._id || new mongoose.Types.ObjectId(),
@@ -33,52 +33,71 @@ const normalizeMeals = async (meals = {}, resolveImage = async (_period, _catego
   return result;
 };
 
-const validateMealMenuDays = (days, files = []) => {
-  const fileFields = new Set(files.map((file) => file.fieldname));
-  const categories = ["rice", "vegetarian", "noodles", "soup"];
+const parseMealStructure = (raw, fallback = null) => {
+  if (!raw) return fallback;
+  try {
+    const structure = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return Array.isArray(structure) ? structure : fallback;
+  } catch {
+    throw new Error("Cấu trúc buổi và nhóm món không hợp lệ.");
+  }
+};
 
+const getDefaultMealStructure = (guestType) => guestType === "expert"
+  ? [
+      { id: "breakfast", label: "Buổi sáng", required: false, autoSelect: true, options: [{ id: "breakfast", label: "Thực đơn sáng" }] },
+      { id: "lunch", label: "Buổi trưa", required: true, options: ["rice", "vegetarian", "noodles", "soup"].map((id) => ({ id, label: id })) },
+    ]
+  : [
+      { id: "lunch", label: "Buổi trưa", required: true, options: ["rice", "vegetarian", "noodles", "soup"].map((id) => ({ id, label: id })) },
+      { id: "dinner", label: "Buổi chiều", required: false, options: ["rice", "vegetarian", "noodles", "soup"].map((id) => ({ id, label: id })) },
+    ];
+
+const validateMealMenuDays = (days, mealStructure = getDefaultMealStructure("employee")) => {
   for (const [dayIndex, day] of days.entries()) {
-    const flexibleItems = (period) => categories.flatMap((category) =>
-      (day.meals?.[period]?.[category] || []).map((dish, dishIndex) => ({
+    const flexibleItems = (period) => (mealStructure.find((item) => item.id === period)?.options || []).flatMap(({ id: category }) =>
+      (day.meals?.[period]?.[category] || []).map((dish) => ({
         dish: typeof dish === "string" ? { name: dish } : dish,
-        imageField: `meal_${dayIndex}_${period}_${category}_${dishIndex}_image`,
       })),
     );
-    const hasAnyFlexibleItems = ["lunch", "dinner"].some((period) =>
-      flexibleItems(period).some(({ dish }) => dish?.name?.trim() || dish?.image),
-    );
+    const hasAnyFlexibleItems = mealStructure.some(({ id: period }) =>
+      flexibleItems(period).some(({ dish }) => dish?.name?.trim() || dish?.image));
 
     if (!hasAnyFlexibleItems) {
       const legacyLunch = [
-        ...(day.mains || []).map((dish, index) => ({ dish, field: `main_${dayIndex}_${index}_image` })),
-        ...(day.drinks || []).map((dish, index) => ({ dish, field: `drink_${dayIndex}_${index}_image` })),
-        ...(day.soups || []).map((dish, index) => ({ dish, field: `soup_${dayIndex}_${index}_image` })),
+        ...(day.mains || []).map((dish) => ({ dish })),
+        ...(day.drinks || []).map((dish) => ({ dish })),
+        ...(day.soups || []).map((dish) => ({ dish })),
       ];
-      const lunchItems = legacyLunch.filter(({ dish }) => dish?.name?.trim() || dish?.image);
+      const lunchItems = legacyLunch.filter(({ dish }) => (typeof dish === "string" ? dish.trim() : dish?.name?.trim() || dish?.image));
       if (lunchItems.length === 0) {
         throw new Error(`Ngày ${dayIndex + 1}: Buổi trưa cần ít nhất một món.`);
       }
-      const incomplete = lunchItems.find(({ dish, field }) =>
-        !dish?.name?.trim() || !(dish?.image || fileFields.has(field)),
-      );
+      const incomplete = lunchItems.find(({ dish }) => !(typeof dish === "string" ? dish.trim() : dish?.name?.trim()));
       if (incomplete) {
-        throw new Error(`Ngày ${dayIndex + 1}: Mỗi món buổi trưa phải có tên và ảnh.`);
+        throw new Error(`Ngày ${dayIndex + 1}: Mỗi món buổi trưa cần có tên.`);
       }
       continue;
     }
 
-    const lunchItems = flexibleItems("lunch");
-    const meaningfulLunchItems = lunchItems.filter(({ dish }) => dish?.name?.trim() || dish?.image);
-    if (meaningfulLunchItems.length === 0) {
-      throw new Error(`Ngày ${dayIndex + 1}: Buổi trưa cần ít nhất một món.`);
-    }
-
-    for (const period of ["lunch", "dinner"]) {
-      for (const { dish, imageField } of flexibleItems(period)) {
+    for (const periodConfig of mealStructure) {
+      const periodItems = flexibleItems(periodConfig.id);
+      const meaningfulItems = periodItems.filter(({ dish }) => dish?.name?.trim() || dish?.image);
+      for (const group of periodConfig.choiceGroups || []) {
+        if (group.required && (periodConfig.required || meaningfulItems.length > 0)) {
+          const availableOptionCount = periodConfig.options
+            .filter((option) => option.choiceGroup === group.id)
+            .filter((option) => (day.meals?.[periodConfig.id]?.[option.id] || []).some((dish) => dish?.name?.trim())).length;
+          if (availableOptionCount < 2) throw new Error(`Ngày ${dayIndex + 1}: ${group.label} cần đủ 2 lựa chọn có món.`);
+        }
+      }
+      if (periodConfig.required && meaningfulItems.length === 0) {
+        throw new Error(`Ngày ${dayIndex + 1}: ${periodConfig.label} cần ít nhất một món.`);
+      }
+      for (const { dish } of periodItems) {
         if (!dish?.name?.trim() && !dish?.image) continue;
-        if (!dish?.name?.trim() || !(dish?.image || fileFields.has(imageField))) {
-          const periodLabel = period === "lunch" ? "buổi trưa" : "buổi chiều";
-          throw new Error(`Ngày ${dayIndex + 1}: Mỗi món ${periodLabel} phải có tên và ảnh.`);
+        if (!dish?.name?.trim()) {
+          throw new Error(`Ngày ${dayIndex + 1}: Mỗi món trong ${periodConfig.label} cần có tên.`);
         }
       }
     }
@@ -112,6 +131,7 @@ exports.createMenu = async (req, res) => {
     }
 
     let days = [];
+    let mealStructure = null;
 
     try {
       days = JSON.parse(req.body.days || "[]");
@@ -123,6 +143,13 @@ exports.createMenu = async (req, res) => {
       });
     }
 
+    try {
+      mealStructure = parseMealStructure(req.body.mealStructure);
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+    mealStructure = mealStructure || getDefaultMealStructure(guestType);
+
     if (days.length !== 6) {
       return res.status(400).json({
         success: false,
@@ -132,7 +159,7 @@ exports.createMenu = async (req, res) => {
     }
 
     try {
-      validateMealMenuDays(days, req.files || []);
+      validateMealMenuDays(days, mealStructure);
     } catch (validationError) {
       return res.status(400).json({ success: false, message: validationError.message });
     }
@@ -265,6 +292,8 @@ exports.createMenu = async (req, res) => {
 
       guestType,
 
+      mealStructure,
+
       year,
 
       status: "draft",
@@ -374,6 +403,13 @@ exports.updateMenu = async (req, res) => {
 
     const { week, year, status } = req.body;
     const guestType = req.body.guestType === "expert" ? "expert" : menu.guestType;
+    let mealStructure = menu.mealStructure || null;
+    try {
+      mealStructure = parseMealStructure(req.body.mealStructure, mealStructure);
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+    mealStructure = mealStructure || getDefaultMealStructure(guestType);
 
     if ((week && week !== menu.week) || guestType !== menu.guestType) {
       const existed = await Menu.findOne({
@@ -407,7 +443,7 @@ exports.updateMenu = async (req, res) => {
     }
 
     try {
-      validateMealMenuDays(days, req.files || []);
+      validateMealMenuDays(days, mealStructure);
     } catch (validationError) {
       return res.status(400).json({ success: false, message: validationError.message });
     }
@@ -604,8 +640,8 @@ exports.updateMenu = async (req, res) => {
     await translateMenuDays(resultDays, menu.days);
 
     for (const [dayIndex, oldDay] of menu.days.entries()) {
-      for (const period of ["lunch", "dinner"]) {
-        for (const category of ["rice", "vegetarian", "noodles", "soup"]) {
+      for (const [period, groups] of Object.entries(oldDay.meals || {})) {
+        for (const category of Object.keys(groups || {})) {
           const keptIds = new Set((resultDays[dayIndex]?.meals?.[period]?.[category] || []).map((dish) => dish.imagePublicId).filter(Boolean));
           for (const oldDish of oldDay.meals?.[period]?.[category] || []) {
             if (oldDish.imagePublicId && !keptIds.has(oldDish.imagePublicId)) {
@@ -619,6 +655,7 @@ exports.updateMenu = async (req, res) => {
     menu.week = week || menu.week;
 
     menu.guestType = guestType;
+    menu.mealStructure = mealStructure;
 
     menu.year = year || menu.year;
 
@@ -730,7 +767,7 @@ exports.publishMenu = async (req, res) => {
     }
 
     try {
-      validateMealMenuDays(menu.days, []);
+      validateMealMenuDays(menu.days, menu.mealStructure || getDefaultMealStructure(menu.guestType));
     } catch (validationError) {
       return res.status(400).json({ success: false, message: validationError.message });
     }

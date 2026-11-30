@@ -201,6 +201,11 @@ const menuSchema = new mongoose.Schema({
         required: true,
     },
 
+    mealStructure: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null,
+    },
+
     days: {
 
         type: [dayMenuSchema],

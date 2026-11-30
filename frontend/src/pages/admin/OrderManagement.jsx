@@ -92,6 +92,7 @@ function OrderManagement() {
     );
   });
   const orderPeriods = [
+    { id: "breakfast", label: "Buổi sáng" },
     { id: "lunch", label: "Buổi trưa" },
     { id: "dinner", label: "Buổi chiều" },
   ];
@@ -99,7 +100,7 @@ function OrderManagement() {
     (day?.mains || []).filter((main) =>
       period === "lunch"
         ? !main.mealPeriod || main.mealPeriod === "lunch"
-        : main.mealPeriod === "dinner",
+        : main.mealPeriod === period,
     );
   const getOrdersForPeriod = (period, sourceOrders = filteredOrders) =>
     sourceOrders.filter((order) => {
@@ -110,12 +111,13 @@ function OrderManagement() {
       );
     });
   const isReceivedForPeriod = (day, period) => {
-    const periodReceived = period === "lunch" ? day?.receivedLunch : day?.receivedDinner;
+    const periodReceived = period === "breakfast" ? day?.receivedBreakfast : period === "lunch" ? day?.receivedLunch : day?.receivedDinner;
     if (periodReceived) return true;
 
     // Compatibility with older records that only have the whole-day flag.
-    return Boolean(day?.received && !day?.receivedLunch && !day?.receivedDinner);
+    return Boolean(day?.received && !day?.receivedBreakfast && !day?.receivedLunch && !day?.receivedDinner);
   };
+  const breakfastOrders = getOrdersForPeriod("breakfast", orders).filter((order) => order.user?.guestType === "expert");
   const lunchOrders = getOrdersForPeriod("lunch", orders);
   const dinnerOrders = getOrdersForPeriod("dinner", orders);
   const receivedLunchCount = lunchOrders.filter((order) =>
@@ -124,6 +126,8 @@ function OrderManagement() {
   const receivedDinnerCount = dinnerOrders.filter((order) =>
     isReceivedForPeriod(order.selectedDay, "dinner"),
   ).length;
+  const receivedBreakfastCount = breakfastOrders.filter((order) => isReceivedForPeriod(order.selectedDay, "breakfast")).length;
+  const visibleOrderPeriods = orderPeriods.filter((period) => period.id !== "breakfast" || breakfastOrders.length > 0);
   const notReceivedCount = orders.filter(
     (order) => !order.selectedDay?.received,
   ).length;
@@ -317,10 +321,18 @@ function OrderManagement() {
 
       {/* Thống kê */}
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <div className="rounded-xl border bg-white p-5 shadow">
           <p className="text-sm text-gray-500">Tổng đơn</p>
           <p className="mt-2 text-3xl font-bold">{orders.length}</p>
+        </div>
+
+        <div className="rounded-xl border bg-blue-50 p-5 shadow">
+          <p className="text-sm font-semibold text-blue-700">Buổi sáng · Chuyên gia</p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <div><p className="whitespace-nowrap text-xs text-blue-600">Tổng buổi sáng</p><p className="mt-1 text-2xl font-bold text-blue-700">{breakfastOrders.length}</p></div>
+            <div><p className="whitespace-nowrap text-xs text-blue-600">Đã nhận</p><p className="mt-1 text-2xl font-bold text-blue-700">{receivedBreakfastCount}</p></div>
+          </div>
         </div>
 
         <div className="rounded-xl border bg-blue-50 p-5 shadow">
@@ -413,7 +425,7 @@ function OrderManagement() {
                 </td>
               </tr>
             ) : (
-              orderPeriods.map((period) => {
+              visibleOrderPeriods.map((period) => {
                 const periodOrders = getOrdersForPeriod(period.id);
                 return (
                   <Fragment key={period.id}>
@@ -425,9 +437,7 @@ function OrderManagement() {
                     {periodOrders.map((order, index) => {
                       const todayOrder = order.selectedDay;
                       const received = isReceivedForPeriod(todayOrder, period.id);
-                      const periodReceivedAt = period.id === "lunch"
-                        ? todayOrder?.receivedLunchAt
-                        : todayOrder?.receivedDinnerAt;
+                      const periodReceivedAt = period.id === "breakfast" ? todayOrder?.receivedBreakfastAt : period.id === "lunch" ? todayOrder?.receivedLunchAt : todayOrder?.receivedDinnerAt;
                       const mains = getMainsForPeriod(todayOrder, period.id);
 
                       return (
@@ -523,7 +533,7 @@ function OrderManagement() {
             Chưa có đơn đặt món.
           </div>
         ) : (
-          orderPeriods.map((period) => {
+          visibleOrderPeriods.map((period) => {
             const periodOrders = getOrdersForPeriod(period.id);
             return (
               <section key={period.id} className="space-y-3">
@@ -537,7 +547,7 @@ function OrderManagement() {
                 ) : periodOrders.map((order) => {
               const day = order.selectedDay;
               const received = isReceivedForPeriod(day, period.id);
-              const periodReceivedAt = period.id === "lunch" ? day?.receivedLunchAt : day?.receivedDinnerAt;
+              const periodReceivedAt = period.id === "breakfast" ? day?.receivedBreakfastAt : period.id === "lunch" ? day?.receivedLunchAt : day?.receivedDinnerAt;
               const mains = getMainsForPeriod(day, period.id);
 
               return (

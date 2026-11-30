@@ -33,6 +33,25 @@ function normalizeGuestType(value) {
   return value === "expert" ? "expert" : "employee";
 }
 
+function getDefaultMealStructure(guestType) {
+  const makeOptions = () => [
+    { id: "rice", label: "Món cơm" },
+    { id: "vegetarian", label: "Món chay" },
+    { id: "noodles", label: "Món nước" },
+    { id: "soup", label: "Món soup" },
+  ];
+  if (guestType === "expert") {
+    return [
+      { id: "breakfast", label: "Buổi sáng", required: false, autoSelect: true, options: [{ id: "breakfast", label: "Thực đơn sáng" }] },
+      { id: "lunch", label: "Buổi trưa", required: true, options: makeOptions() },
+    ];
+  }
+  return [
+    { id: "lunch", label: "Buổi trưa", required: true, options: makeOptions() },
+    { id: "dinner", label: "Buổi chiều", required: false, options: makeOptions() },
+  ];
+}
+
 function getGuestTypeLabel(value) {
   return normalizeGuestType(value) === "expert" ? "Chuyên gia" : "Nhân viên";
 }
@@ -70,7 +89,7 @@ function getFoodName(day) {
 
   (day.mains || []).forEach((item) => {
     if (item.quantity > 0) {
-      const meal = item.mealPeriod === "dinner" ? "Chiều" : "Trưa";
+      const meal = ({ breakfast: "Sáng", dinner: "Chiều" })[item.mealPeriod] || "Trưa";
       foods.push(`[${meal}] ${item.name} x${item.quantity}`);
     }
   });
@@ -86,10 +105,88 @@ function getFoodName(day) {
   return foods.join(", ");
 }
 
-function getMenuReportHeaders(day) {
+const mealGroupLabels = {
+  rice: "Món cơm",
+  vegetarian: "Món chay",
+  noodles: "Món nước",
+  soup: "Món soup",
+  breakfast: "Thực đơn sáng",
+};
+
+function getMealGroupId(optionOrId) {
+  if (!optionOrId) return "";
+  const option = typeof optionOrId === "object" ? optionOrId : null;
+  if (option?.autoSelect && option.id !== "breakfast") return "";
+  if (option?.choiceGroup) return "rice";
+  const id = option?.id || optionOrId;
+  if (["side_dish", "soup"].includes(id) && option?.autoSelect) return "";
+  if (id === "porridge") return "soup";
+  return id;
+}
+
+function getMealGroupOptions(periodConfig = {}) {
+  const groups = new Map();
+  for (const option of periodConfig.options || []) {
+    const id = getMealGroupId(option);
+    if (!id) continue;
+    groups.set(id, {
+      id,
+      label: mealGroupLabels[id] || (option.choiceGroup ? "Món cơm" : option.label || id),
+    });
+  }
+  return [...groups.values()];
+}
+
+function getSelectedMealGroupsForPeriod(day, period, periodConfig = null) {
+  const selection = day.selections?.[period];
+  const options = periodConfig?.options || [];
+  const toGroup = (value) => {
+    const option = options.find((item) => item.id === value);
+    return getMealGroupId(option || value);
+  };
+
+  let selected = [];
+  if (typeof selection === "string" && selection) {
+    selected = [toGroup(selection)];
+  } else if (selection && typeof selection === "object") {
+    selected = Object.values(selection).filter((value) => typeof value === "string" && value).map(toGroup);
+  }
+
+  if (selected.length === 0) {
+    const autoCategories = new Set(options.filter((option) => option.autoSelect && option.id !== "breakfast").map((option) => option.id));
+    selected = (day.mains || [])
+      .filter((item) => (item.mealPeriod || "lunch") === period && item.quantity > 0 && !autoCategories.has(item.category))
+      .map((item) => toGroup(item.category));
+  }
+
+  if (periodConfig?.autoSelect && selected.length === 0 && hasOrderedMealForPeriod(day, period)) {
+    selected = [periodConfig.id || period];
+  }
+  return [...new Set(selected.filter(Boolean))];
+}
+
+function getMealGroupSelectionLabel(day, periodConfigs = []) {
+  return periodConfigs
+    .filter(({ id }) => hasOrderedMealForPeriod(day, id))
+    .map((config) => {
+      const selected = getSelectedMealGroupsForPeriod(day, config.id, config);
+      const labels = getMealGroupOptions(config);
+      const value = selected.map((id) => labels.find((item) => item.id === id)?.label || mealGroupLabels[id] || id).join(" / ");
+      const periodLabel = ({ breakfast: "Sáng", lunch: "Trưa", dinner: "Chiều" })[config.id] || config.label || config.id;
+      return value ? `${periodLabel}: ${value}` : "";
+    })
+    .filter(Boolean)
+    .join("; ");
+}
+
+function getMenuReportHeaders(day, mealStructure = null) {
   const flexible = [];
-  for (const period of ["lunch", "dinner"]) {
-    for (const category of ["rice", "vegetarian", "noodles", "soup"]) {
+  const structure = mealStructure || Object.entries(day?.meals || {}).map(([id, groups]) => ({
+    id,
+    options: Object.keys(groups || {}).map((category) => ({ id: category, label: category })),
+  }));
+  for (const { id: period, options } of structure) {
+    for (const { id: category, label } of options) {
       for (const dish of day?.meals?.[period]?.[category] || []) {
         flexible.push({
           type: "main",
@@ -97,6 +194,7 @@ function getMenuReportHeaders(day) {
           name: dish.name || "",
           mealPeriod: period,
           category,
+          categoryLabel: label,
         });
       }
     }
@@ -133,8 +231,8 @@ function getMenuReportHeadersForDays(menuDays) {
   const headers = [];
   const seen = new Set();
 
-  for (const { day } of menuDays) {
-    for (const header of getMenuReportHeaders(day)) {
+  for (const { menu, day } of menuDays) {
+    for (const header of getMenuReportHeaders(day, menu.mealStructure)) {
       const id = `${header.type}:${header.id}`;
       if (seen.has(id)) continue;
       seen.add(id);
@@ -156,9 +254,9 @@ function addReportHeaderKeys(headers) {
 
   headers.forEach((header) => {
     header.key = `${header.type}:${header.id}`;
-    const periodLabel = header.mealPeriod === "dinner" ? "Chiều" : "Trưa";
+    const periodLabel = ({ breakfast: "Sáng", lunch: "Trưa", dinner: "Chiều" })[header.mealPeriod] || header.mealPeriod;
     const baseLabel = header.type === "main" && header.category
-      ? `[${periodLabel} · ${categoryLabels[header.category] || header.category}] ${header.name}`
+      ? `[${periodLabel} · ${header.categoryLabel || categoryLabels[header.category] || header.category}] ${header.name}`
       : counts.get(header.name) > 1
         ? `[${periodLabel}] ${header.name}`
         : header.name;
@@ -170,8 +268,9 @@ function addReportHeaderKeys(headers) {
 
 function getExcelReportHeaderLabel(header) {
   const label = header.label || header.name;
-  if (/^\[(Trưa|Chiều)/.test(label)) return label;
-  return `[${header.mealPeriod === "dinner" ? "Buổi chiều" : "Buổi trưa"}] ${label}`;
+  if (/^\[(Sáng|Trưa|Chiều)/.test(label)) return label;
+  const periodLabel = ({ breakfast: "Buổi sáng", lunch: "Buổi trưa", dinner: "Buổi chiều" })[header.mealPeriod] || "Buổi trưa";
+  return `[${periodLabel}] ${label}`;
 }
 
 function reconcileReportHeaders(headers, orders, targetDate) {
@@ -191,8 +290,9 @@ function reconcileReportHeaders(headers, orders, targetDate) {
       type,
       id,
       name: item.name || "(Món đã đặt)",
-      mealPeriod: type === "main" && item.mealPeriod === "dinner" ? "dinner" : mealPeriod,
+      mealPeriod: type === "main" && item.mealPeriod ? item.mealPeriod : mealPeriod,
       category: type === "main" ? item.category || "" : "",
+      categoryLabel: type === "main" ? item.categoryLabel || "" : "",
     });
   };
 
@@ -221,7 +321,7 @@ function reconcileReportHeaders(headers, orders, targetDate) {
 
 function hasOrderedMealForPeriod(day, period) {
   const hasMain = (day.mains || []).some((item) =>
-    item.quantity > 0 && (item.mealPeriod === "dinner" ? "dinner" : "lunch") === period,
+    item.quantity > 0 && (item.mealPeriod || "lunch") === period,
   );
 
   return hasMain || (period === "lunch" && Boolean(day.drink || day.soup));
@@ -229,32 +329,32 @@ function hasOrderedMealForPeriod(day, period) {
 
 function hasUnreceivedMealForPeriod(unreceivedMeals, period) {
   const hasMain = unreceivedMeals.mains.some((item) =>
-    item.quantity > 0 && (item.mealPeriod === "dinner" ? "dinner" : "lunch") === period,
+    item.quantity > 0 && (item.mealPeriod || "lunch") === period,
   );
 
   return hasMain || (period === "lunch" && Boolean(unreceivedMeals.drink || unreceivedMeals.soup));
 }
 
-function getSelectedOptionForPeriod(day, period) {
-  const validOptions = ["rice", "vegetarian", "noodles", "soup"];
-  if (validOptions.includes(day.selections?.[period])) return day.selections[period];
-
-  const selectedDish = (day.mains || []).find((item) =>
-    (item.mealPeriod === "dinner" ? "dinner" : "lunch") === period && item.quantity > 0,
-  );
-  if (!selectedDish) return "";
-  if (validOptions.includes(selectedDish.category)) return selectedDish.category;
-  return selectedDish.vegetarian ? "vegetarian" : "rice";
+function getOrderedPeriodsForDay(day) {
+  const periods = new Set((day?.mains || [])
+    .filter((item) => Number(item.quantity) > 0)
+    .map((item) => item.mealPeriod || "lunch"));
+  if (day?.drink || day?.soup) periods.add("lunch");
+  return periods;
 }
 
-function getMealOptionLabel(day, period) {
-  const labels = {
-    rice: "Món cơm",
-    vegetarian: "Món chay",
-    noodles: "Món nước",
-    soup: "Món soup",
-  };
-  return labels[getSelectedOptionForPeriod(day, period)] || "";
+function getSelectedOptionsForPeriod(day, period, periodConfig = null) {
+  return getSelectedMealGroupsForPeriod(day, period, periodConfig);
+}
+
+function getSelectedOptionForPeriod(day, period, periodConfig = null) {
+  return getSelectedOptionsForPeriod(day, period, periodConfig)[0] || "";
+}
+
+function getMealOptionLabel(day, period, periodConfig = null) {
+  const categories = getSelectedOptionsForPeriod(day, period, periodConfig);
+  const labels = getMealGroupOptions(periodConfig);
+  return categories.map((category) => labels.find((item) => item.id === category)?.label || mealGroupLabels[category] || category).join(" / ");
 }
 
 // ======================================================
@@ -294,6 +394,17 @@ exports.exportDailyExcel = async (req, res) => {
 
     const headers = getMenuReportHeadersForDays(menuDays);
     addReportHeaderKeys(headers);
+    const exportStructures = Object.fromEntries(menuDays.map(({ menu }) => [
+      normalizeGuestType(menu.guestType),
+      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+    ]));
+    const exportPeriods = [...new Map(Object.values(exportStructures).flatMap((structure) => structure.map((item) => [item.id, item]))).values()];
+    const exportPeriodIds = exportPeriods.map(({ id }) => id);
+    const optionIdsByPeriod = Object.fromEntries(exportPeriodIds.map((period) => [
+      period,
+      [...new Set(Object.values(exportStructures).flatMap((structure) => getMealGroupOptions(structure.find((item) => item.id === period)).map(({ id }) => id)))],
+    ]));
+    const firstFoodColumn = 7 + exportPeriods.length;
 
     // ==================================================
     // Lấy Order
@@ -339,16 +450,13 @@ exports.exportDailyExcel = async (req, res) => {
 
     const kitchenSummary = {};
 
-    const optionCategories = ["rice", "vegetarian", "noodles", "soup"];
-    const optionTotals = {
-      lunch: Object.fromEntries(optionCategories.map((category) => [category, 0])),
-      dinner: Object.fromEntries(optionCategories.map((category) => [category, 0])),
-    };
+    const optionTotals = Object.fromEntries(exportPeriodIds.map((period) => [
+      period, Object.fromEntries(optionIdsByPeriod[period].map((category) => [category, 0])),
+    ]));
     const optionTotalsByGuestType = Object.fromEntries(
-      ["employee", "expert"].map((guestType) => [guestType, {
-        lunch: Object.fromEntries(optionCategories.map((category) => [category, 0])),
-        dinner: Object.fromEntries(optionCategories.map((category) => [category, 0])),
-      }]),
+      ["employee", "expert"].map((guestType) => [guestType, Object.fromEntries(exportPeriodIds.map((period) => [
+        period, Object.fromEntries(optionIdsByPeriod[period].map((category) => [category, 0])),
+      ]))]),
     );
 
     headers.forEach((item) => {
@@ -363,7 +471,7 @@ exports.exportDailyExcel = async (req, res) => {
     // TITLE
     // ==================================================
 
-    const lastColumn = headers.length + 8;
+    const lastColumn = headers.length + firstFoodColumn - 1;
 
     sheet.mergeCells(1, 1, 1, lastColumn);
 
@@ -404,11 +512,11 @@ exports.exportDailyExcel = async (req, res) => {
 
     sheet.getCell(rowIndex, 6).value = "Công ty";
 
-    sheet.getCell(rowIndex, 7).value = "Nhóm món trưa";
+    exportPeriods.forEach((period, index) => {
+      sheet.getCell(rowIndex, 7 + index).value = `Nhóm món ${period.label}`;
+    });
 
-    sheet.getCell(rowIndex, 8).value = "Nhóm món chiều";
-
-    let column = 9;
+    let column = firstFoodColumn;
 
     headers.forEach((item) => {
       sheet.getCell(rowIndex, column).value = getExcelReportHeaderLabel(item);
@@ -484,7 +592,7 @@ exports.exportDailyExcel = async (req, res) => {
 
     sheet.getColumn(8).width = 18;
 
-    for (let i = 9; i <= lastColumn; i++) {
+    for (let i = firstFoodColumn; i <= lastColumn; i++) {
       sheet.getColumn(i).width = 18;
     }
 
@@ -510,12 +618,18 @@ exports.exportDailyExcel = async (req, res) => {
         (day.mains || []).some((item) => item.quantity > 0) || day.drink || day.soup;
       if (!hasFood) continue;
 
-      for (const period of ["lunch", "dinner"]) {
+      const guestType = normalizeGuestType(order.user.guestType);
+      const structure = exportStructures[guestType] || [];
+      for (const period of exportPeriodIds) {
         if (!hasOrderedMealForPeriod(day, period)) continue;
-        const category = getSelectedOptionForPeriod(day, period);
-        if (category && Object.hasOwn(optionTotals[period], category)) {
-          optionTotals[period][category] += 1;
-          optionTotalsByGuestType[normalizeGuestType(order.user.guestType)][period][category] += 1;
+        const config = structure.find((item) => item.id === period);
+        for (const category of getSelectedOptionsForPeriod(day, period, config)) {
+          if (Object.hasOwn(optionTotals[period] || {}, category)) {
+            optionTotals[period][category] += 1;
+            if (optionTotalsByGuestType[guestType]?.[period] && Object.hasOwn(optionTotalsByGuestType[guestType][period], category)) {
+              optionTotalsByGuestType[guestType][period][category] += 1;
+            }
+          }
         }
       }
 
@@ -533,9 +647,9 @@ exports.exportDailyExcel = async (req, res) => {
 
       sheet.getCell(rowIndex, 6).value = order.user.company || "Chưa cập nhật";
 
-      sheet.getCell(rowIndex, 7).value = getMealOptionLabel(day, "lunch");
-
-      sheet.getCell(rowIndex, 8).value = getMealOptionLabel(day, "dinner");
+      exportPeriods.forEach((period, index) => {
+        sheet.getCell(rowIndex, 7 + index).value = getMealOptionLabel(day, period.id, structure.find((item) => item.id === period.id));
+      });
 
       const kitchen = String(order.user.kitchen);
 
@@ -547,7 +661,7 @@ exports.exportDailyExcel = async (req, res) => {
         });
       }
 
-      column = 9;
+      column = firstFoodColumn;
 
       headers.forEach((item) => {
         let value = "";
@@ -648,7 +762,7 @@ exports.exportDailyExcel = async (req, res) => {
       size: 13,
     };
 
-    let col = 9;
+    let col = firstFoodColumn;
 
     headers.forEach((item) => {
       sheet.getCell(rowIndex, col).value = totalSummary[item.key];
@@ -685,7 +799,7 @@ exports.exportDailyExcel = async (req, res) => {
       .forEach((kitchen) => {
         sheet.getCell(rowIndex, 1).value = `Bếp ${kitchen}`;
 
-        col = 9;
+        col = firstFoodColumn;
 
         headers.forEach((item) => {
           sheet.getCell(rowIndex, col).value = kitchenSummary[kitchen][item.key];
@@ -701,50 +815,7 @@ exports.exportDailyExcel = async (req, res) => {
     sheet.getCell(rowIndex, 1).font = { bold: true, size: 14 };
     rowIndex++;
 
-    const optionLabels = {
-      rice: "Món cơm",
-      vegetarian: "Món chay",
-      noodles: "Món nước",
-      soup: "Món soup",
-    };
-    ["Nhóm món", ...optionCategories.map((category) => optionLabels[category]), "Tổng"].forEach((label, index) => {
-      const cell = sheet.getCell(rowIndex, index + 1);
-      cell.value = label;
-      cell.font = { bold: true };
-      cell.alignment = { horizontal: "center", vertical: "middle" };
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFE8CC" } };
-      cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
-    });
-    rowIndex++;
-
-    const optionGrandTotals = Object.fromEntries(optionCategories.map((category) => [category, 0]));
-    for (const [period, label] of [["lunch", "Buổi trưa"], ["dinner", "Buổi chiều"]]) {
-      const values = optionCategories.map((category) => optionTotals[period][category]);
-      values.forEach((value, index) => {
-        optionGrandTotals[optionCategories[index]] += value;
-      });
-      const cells = [label, ...values, values.reduce((sum, value) => sum + value, 0)];
-      cells.forEach((value, index) => {
-        const cell = sheet.getCell(rowIndex, index + 1);
-        cell.value = value;
-        cell.alignment = { horizontal: index === 0 ? "left" : "center", vertical: "middle" };
-        cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
-      });
-      rowIndex++;
-    }
-    ["Tổng", ...optionCategories.map((category) => optionGrandTotals[category]), Object.values(optionGrandTotals).reduce((sum, value) => sum + value, 0)].forEach((value, index) => {
-      const cell = sheet.getCell(rowIndex, index + 1);
-      cell.value = value;
-      cell.font = { bold: true };
-      cell.alignment = { horizontal: index === 0 ? "left" : "center", vertical: "middle" };
-      cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
-    });
-
-    rowIndex += 2;
-    sheet.getCell(rowIndex, 1).value = "SỐ PHẦN THEO NHÓM USER";
-    sheet.getCell(rowIndex, 1).font = { bold: true, size: 14 };
-    rowIndex++;
-    ["Loại user", "Buổi", ...optionCategories.map((category) => optionLabels[category]), "Tổng"].forEach((value, index) => {
+    ["Loại user", "Buổi", "Nhóm món", "Số phần"].forEach((value, index) => {
       const cell = sheet.getCell(rowIndex, index + 1);
       cell.value = value;
       cell.font = { bold: true };
@@ -753,16 +824,18 @@ exports.exportDailyExcel = async (req, res) => {
       cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
     });
     rowIndex++;
-    for (const [guestType, label] of [["employee", "Nhân viên"], ["expert", "Chuyên gia"]]) {
-      for (const [period, periodLabel] of [["lunch", "Buổi trưa"], ["dinner", "Buổi chiều"]]) {
-        const values = optionCategories.map((category) => optionTotalsByGuestType[guestType][period][category]);
-        [label, periodLabel, ...values, values.reduce((sum, value) => sum + value, 0)].forEach((value, index) => {
-          const cell = sheet.getCell(rowIndex, index + 1);
-          cell.value = value;
-          cell.alignment = { horizontal: index < 2 ? "left" : "center", vertical: "middle" };
-          cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
-        });
-        rowIndex++;
+    for (const [guestType, guestLabel] of [["employee", "Nhân viên"], ["expert", "Chuyên gia"]]) {
+      for (const period of exportStructures[guestType] || []) {
+        for (const option of getMealGroupOptions(period)) {
+          const values = [guestLabel, period.label, option.label, optionTotalsByGuestType[guestType]?.[period.id]?.[option.id] || 0];
+          values.forEach((value, index) => {
+            const cell = sheet.getCell(rowIndex, index + 1);
+            cell.value = value;
+            cell.alignment = { horizontal: index === 3 ? "center" : "left", vertical: "middle", wrapText: true };
+            cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
+          });
+          rowIndex++;
+        }
       }
     }
 
@@ -848,20 +921,34 @@ exports.getDailyReport = async (req, res) => {
       select: "employeeId name email kitchen guestType company",
     });
     reconcileReportHeaders(headers, orders, targetDate);
+    const structureByGuestType = Object.fromEntries(menuDays.map(({ menu }) => [
+      normalizeGuestType(menu.guestType),
+      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+    ]));
+    const periodConfigs = [...new Map(Object.values(structureByGuestType).flatMap((structure) => structure.map((item) => [item.id, item]))).values()];
+    const optionGroups = Object.entries(structureByGuestType).flatMap(([guestType, structure]) =>
+      structure.flatMap((config) =>
+        getMealGroupOptions(config).map(({ id, label }) => ({
+          guestType,
+          period: config.id,
+          periodLabel: config.label,
+          id,
+          label,
+        })),
+      ),
+    );
     const totals = {};
 
     const kitchens = {};
     const kitchenMealCounts = {};
-    const optionCategories = ["rice", "vegetarian", "noodles", "soup"];
-    const optionTotals = {
-      lunch: Object.fromEntries(optionCategories.map((category) => [category, 0])),
-      dinner: Object.fromEntries(optionCategories.map((category) => [category, 0])),
-    };
+    const periodIds = periodConfigs.map(({ id }) => id);
+    const optionTotals = Object.fromEntries(periodIds.map((period) => [period, {}]));
     const optionTotalsByGuestType = Object.fromEntries(
-      ["employee", "expert"].map((guestType) => [guestType, {
-        lunch: Object.fromEntries(optionCategories.map((category) => [category, 0])),
-        dinner: Object.fromEntries(optionCategories.map((category) => [category, 0])),
-      }]),
+      ["employee", "expert"].map((guestType) => [guestType, Object.fromEntries(periodIds.map((period) => [period, {}]))]),
+    );
+    const periodMealTotals = Object.fromEntries(periodIds.map((period) => [period, 0]));
+    const periodMealTotalsByGuestType = Object.fromEntries(
+      ["employee", "expert"].map((guestType) => [guestType, Object.fromEntries(periodIds.map((period) => [period, 0]))]),
     );
     const kitchenOptionTotals = {};
 
@@ -892,25 +979,25 @@ exports.getDailyReport = async (req, res) => {
 
       if (!kitchens[kitchen]) {
         kitchens[kitchen] = {};
-        kitchenMealCounts[kitchen] = { lunch: 0, dinner: 0 };
-        kitchenOptionTotals[kitchen] = {
-          lunch: Object.fromEntries(optionCategories.map((category) => [category, 0])),
-          dinner: Object.fromEntries(optionCategories.map((category) => [category, 0])),
-        };
+        kitchenMealCounts[kitchen] = Object.fromEntries(periodIds.map((period) => [period, 0]));
+        kitchenOptionTotals[kitchen] = Object.fromEntries(periodIds.map((period) => [period, {}]));
 
         headers.forEach((h) => {
           kitchens[kitchen][h.key] = 0;
         });
       }
 
-      for (const period of ["lunch", "dinner"]) {
+      const guestType = normalizeGuestType(order.user.guestType);
+      const orderStructure = structureByGuestType[guestType] || [];
+      for (const { id: period, options } of orderStructure) {
         if (hasOrderedMealForPeriod(day, period)) {
           kitchenMealCounts[kitchen][period] += 1;
-          const category = getSelectedOptionForPeriod(day, period);
-          if (category) {
-            optionTotals[period][category] += 1;
-            kitchenOptionTotals[kitchen][period][category] += 1;
-            optionTotalsByGuestType[normalizeGuestType(order.user.guestType)][period][category] += 1;
+          periodMealTotals[period] += 1;
+          periodMealTotalsByGuestType[guestType][period] += 1;
+          for (const category of getSelectedOptionsForPeriod(day, period, orderStructure.find((item) => item.id === period))) {
+            optionTotals[period][category] = (optionTotals[period][category] || 0) + 1;
+            kitchenOptionTotals[kitchen][period][category] = (kitchenOptionTotals[kitchen][period][category] || 0) + 1;
+            optionTotalsByGuestType[guestType][period][category] = (optionTotalsByGuestType[guestType][period][category] || 0) + 1;
           }
         }
       }
@@ -980,14 +1067,11 @@ exports.getDailyReport = async (req, res) => {
 
         guestType: order.user.guestType || "",
 
-        company: order.user.company || "",
+        company: getCompany(order.user.email, order.user.company),
 
         received: day.received,
 
-        selections: {
-          lunch: getSelectedOptionForPeriod(day, "lunch"),
-          dinner: getSelectedOptionForPeriod(day, "dinner"),
-        },
+        selections: Object.fromEntries(orderStructure.map((config) => [config.id, getSelectedOptionsForPeriod(day, config.id, config)])),
 
         items,
       });
@@ -1001,7 +1085,7 @@ exports.getDailyReport = async (req, res) => {
         return {
           kitchen,
           items,
-          total: kitchenMealCounts[kitchen].lunch + kitchenMealCounts[kitchen].dinner,
+          total: Object.values(kitchenMealCounts[kitchen]).reduce((sum, value) => sum + value, 0),
           periodTotals: {
             ...kitchenMealCounts[kitchen],
           },
@@ -1024,6 +1108,13 @@ exports.getDailyReport = async (req, res) => {
         optionTotals,
 
         optionTotalsByGuestType,
+
+        periodMealTotals,
+
+        periodMealTotalsByGuestType,
+
+        optionGroups,
+        periods: periodConfigs.map(({ id, label }) => ({ id, label })),
 
         kitchens: kitchenRows,
       },
@@ -1070,6 +1161,14 @@ exports.getLeftoverReport = async (req, res) => {
 
     const headers = getMenuReportHeadersForDays(menuDays);
     addReportHeaderKeys(headers);
+    const leftoverPeriods = [...new Map(menuDays.flatMap(({ menu }) =>
+      (menu.mealStructure || getDefaultMealStructure(menu.guestType)).map(({ id, label }) => [id, { id, label }]),
+    )).values()];
+    const leftoverPeriodIds = leftoverPeriods.map(({ id }) => id);
+    const leftoverStructures = Object.fromEntries(menuDays.map(({ menu }) => [
+      normalizeGuestType(menu.guestType),
+      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+    ]));
 
     // =====================================
     // Orders
@@ -1103,6 +1202,7 @@ exports.getLeftoverReport = async (req, res) => {
         name: h.label,
         type: h.type,
         category: h.category || "",
+        categoryLabel: h.categoryLabel || "",
         mealPeriod: h.mealPeriod || "lunch",
         quantity: 0,
         users: [],
@@ -1125,6 +1225,8 @@ exports.getLeftoverReport = async (req, res) => {
       if (!day) continue;
 
       const unreceivedMeals = getUnreceivedMeals(day);
+      const guestType = normalizeGuestType(order.user.guestType);
+      const orderStructure = leftoverStructures[guestType] || getDefaultMealStructure(guestType);
 
       const hasFood =
         unreceivedMeals.mains.some((item) => item.quantity > 0) ||
@@ -1134,12 +1236,19 @@ exports.getLeftoverReport = async (req, res) => {
       if (!hasFood) continue;
 
       const foods = [];
-      const foodsByPeriod = { lunch: [], dinner: [] };
+      const foodsByPeriod = Object.fromEntries(leftoverPeriodIds.map((period) => [period, []]));
+      const groupsByPeriod = Object.fromEntries(leftoverPeriodIds.map((period) => [period, []]));
+      for (const period of leftoverPeriodIds) {
+        if (!hasUnreceivedMealForPeriod(unreceivedMeals, period)) continue;
+        const config = orderStructure.find((item) => item.id === period);
+        groupsByPeriod[period] = getSelectedMealGroupsForPeriod(day, period, config)
+          .map((id) => ({ id, label: getMealGroupOptions(config).find((item) => item.id === id)?.label || mealGroupLabels[id] || id }));
+      }
 
       // Main
       unreceivedMeals.mains.forEach((item) => {
-        const mealPeriod = item.mealPeriod === "dinner" ? "dinner" : "lunch";
-        const mealLabel = mealPeriod === "lunch" ? "Trưa" : "Chiều";
+        const mealPeriod = leftoverPeriodIds.includes(item.mealPeriod) ? item.mealPeriod : "lunch";
+        const mealLabel = ({ breakfast: "Sáng", lunch: "Trưa", dinner: "Chiều" })[mealPeriod] || mealPeriod;
         const foodName = `${item.name}${item.quantity > 1 ? ` x${item.quantity}` : ""}`;
         foods.push(`[${mealLabel}] ${foodName}`);
         foodsByPeriod[mealPeriod].push(foodName);
@@ -1162,24 +1271,25 @@ exports.getLeftoverReport = async (req, res) => {
         name: order.user.name,
         email: order.user.email,
         kitchen: order.user.kitchen,
-        guestType: normalizeGuestType(order.user.guestType),
+        guestType,
         company: getCompany(order.user.email, order.user.company),
         foods,
         foodsByPeriod,
+        groupsByPeriod,
       });
 
       const kitchen = String(order.user.kitchen ?? "K1");
 
       if (!kitchens[kitchen]) {
         kitchens[kitchen] = {};
-        kitchenMealCounts[kitchen] = { lunch: 0, dinner: 0 };
+        kitchenMealCounts[kitchen] = Object.fromEntries(leftoverPeriodIds.map((period) => [period, 0]));
 
         headers.forEach((h) => {
           kitchens[kitchen][h.key] = 0;
         });
       }
 
-      for (const period of ["lunch", "dinner"]) {
+      for (const period of leftoverPeriodIds) {
         if (hasUnreceivedMealForPeriod(unreceivedMeals, period)) {
           kitchenMealCounts[kitchen][period] += 1;
         }
@@ -1272,7 +1382,7 @@ exports.getLeftoverReport = async (req, res) => {
         return {
           kitchen,
           items: kitchens[kitchen],
-          total: kitchenMealCounts[kitchen].lunch + kitchenMealCounts[kitchen].dinner,
+          total: Object.values(kitchenMealCounts[kitchen]).reduce((sum, count) => sum + count, 0),
           periodTotals: {
             ...kitchenMealCounts[kitchen],
           },
@@ -1280,14 +1390,18 @@ exports.getLeftoverReport = async (req, res) => {
       });
 
     const guestTypeSummary = {
-      employee: { users: 0, lunchUsers: 0, dinnerUsers: 0 },
-      expert: { users: 0, lunchUsers: 0, dinnerUsers: 0 },
+      employee: { users: 0 },
+      expert: { users: 0 },
     };
+    for (const summary of Object.values(guestTypeSummary)) {
+      for (const period of leftoverPeriodIds) summary[`${period}Users`] = 0;
+    }
     for (const user of users) {
       const group = guestTypeSummary[normalizeGuestType(user.guestType)];
       group.users += 1;
-      if (user.foodsByPeriod.lunch.length > 0) group.lunchUsers += 1;
-      if (user.foodsByPeriod.dinner.length > 0) group.dinnerUsers += 1;
+      for (const period of leftoverPeriodIds) {
+        if (user.foodsByPeriod[period]?.length > 0) group[`${period}Users`] += 1;
+      }
     }
 
     // =====================================
@@ -1307,6 +1421,7 @@ exports.getLeftoverReport = async (req, res) => {
         users,
 
         guestTypeSummary,
+        periods: leftoverPeriods,
       },
     });
   } catch (err) {
@@ -1363,10 +1478,18 @@ exports.getInvoiceReport = async (req, res) => {
         "user.employeeId": 1,
       });
 
+    const invoiceMenus = await Menu.find({ week: { $in: [...new Set(orders.map((order) => order.week))] } });
+    const invoiceStructures = new Map(invoiceMenus.map((menu) => [
+      `${menu.week}:${normalizeGuestType(menu.guestType)}`,
+      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+    ]));
+
     const rows = [];
 
     const companySummary = {};
     const guestTypeSummary = { employee: 0, expert: 0 };
+    const mealGroupSummary = {};
+    const periodMealSummary = {};
 
     for (const order of orders) {
       if (!order.user) continue;
@@ -1385,10 +1508,23 @@ exports.getInvoiceReport = async (req, res) => {
 
         const company = getCompany(order.user.email, order.user.company);
         const guestType = normalizeGuestType(order.user.guestType);
-        const mealCount = ["lunch", "dinner"].filter((period) => hasOrderedMealForPeriod(day, period)).length;
+        const orderedPeriods = getOrderedPeriodsForDay(day);
+        const mealCount = orderedPeriods.size;
+        const structure = invoiceStructures.get(`${order.week}:${guestType}`) || getDefaultMealStructure(guestType);
+        const mealGroups = Object.fromEntries(structure
+          .filter(({ id }) => orderedPeriods.has(id))
+          .map((config) => [config.id, getSelectedMealGroupsForPeriod(day, config.id, config)]));
+        const selectionLabel = getMealGroupSelectionLabel(day, structure);
 
         companySummary[company] = (companySummary[company] || 0) + mealCount;
         guestTypeSummary[guestType] += mealCount;
+        for (const [period, groups] of Object.entries(mealGroups)) {
+          periodMealSummary[period] = (periodMealSummary[period] || 0) + 1;
+          for (const groupId of groups) {
+            const label = getMealGroupOptions(structure.find((config) => config.id === period)).find((item) => item.id === groupId)?.label || mealGroupLabels[groupId] || groupId;
+            mealGroupSummary[label] = (mealGroupSummary[label] || 0) + 1;
+          }
+        }
 
         rows.push({
           date: current.format("DD/MM/YYYY"),
@@ -1404,6 +1540,10 @@ exports.getInvoiceReport = async (req, res) => {
           guestType,
 
           mealCount,
+
+          selectionLabel,
+
+          mealGroups,
 
           food,
 
@@ -1446,6 +1586,10 @@ exports.getInvoiceReport = async (req, res) => {
         summary: companySummary,
 
         summaryByGuestType: guestTypeSummary,
+
+        summaryByMealGroup: mealGroupSummary,
+
+        summaryByPeriod: periodMealSummary,
       },
     });
   } catch (err) {
@@ -1508,10 +1652,17 @@ exports.exportInvoiceExcel = async (req, res) => {
     // Chuẩn bị dữ liệu
     // ==========================================
 
+    const invoiceMenus = await Menu.find({ week: { $in: [...new Set(orders.map((order) => order.week))] } });
+    const invoiceStructures = new Map(invoiceMenus.map((menu) => [
+      `${menu.week}:${normalizeGuestType(menu.guestType)}`,
+      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+    ]));
+
     const rows = [];
 
     const companySummary = {};
     const guestTypeSummary = { employee: 0, expert: 0 };
+    const mealGroupSummary = {};
 
     for (const order of orders) {
       if (!order.user) continue;
@@ -1530,10 +1681,22 @@ exports.exportInvoiceExcel = async (req, res) => {
 
         const company = getCompany(order.user.email, order.user.company);
         const guestType = normalizeGuestType(order.user.guestType);
-        const mealCount = ["lunch", "dinner"].filter((period) => hasOrderedMealForPeriod(day, period)).length;
+        const orderedPeriods = getOrderedPeriodsForDay(day);
+        const mealCount = orderedPeriods.size;
+        const structure = invoiceStructures.get(`${order.week}:${guestType}`) || getDefaultMealStructure(guestType);
+        const mealGroups = Object.fromEntries(structure
+          .filter(({ id }) => orderedPeriods.has(id))
+          .map((config) => [config.id, getSelectedMealGroupsForPeriod(day, config.id, config)]));
+        const selectionLabel = getMealGroupSelectionLabel(day, structure);
 
         companySummary[company] = (companySummary[company] || 0) + mealCount;
         guestTypeSummary[guestType] += mealCount;
+        for (const [period, groups] of Object.entries(mealGroups)) {
+          for (const groupId of groups) {
+            const label = getMealGroupOptions(structure.find((config) => config.id === period)).find((item) => item.id === groupId)?.label || mealGroupLabels[groupId] || groupId;
+            mealGroupSummary[label] = (mealGroupSummary[label] || 0) + 1;
+          }
+        }
 
         rows.push({
           date: current.format("DD/MM/YYYY"),
@@ -1551,6 +1714,10 @@ exports.exportInvoiceExcel = async (req, res) => {
           guestType,
 
           mealCount,
+
+          selectionLabel,
+
+          mealGroups,
 
           food,
         });
@@ -1620,13 +1787,15 @@ exports.exportInvoiceExcel = async (req, res) => {
       { width: 10 },
 
       { width: 45 },
+
+      { width: 30 },
     ];
 
     // ==========================================
     // Title
     // ==========================================
 
-    sheet.mergeCells("A1:I1");
+    sheet.mergeCells("A1:J1");
 
     sheet.getCell("A1").value =
       `BÁO CÁO SUẤT ĂN (${moment(from).format("DD/MM/YYYY")} - ${moment(to).format("DD/MM/YYYY")})`;
@@ -1669,6 +1838,8 @@ exports.exportInvoiceExcel = async (req, res) => {
       "Số bữa",
 
       "Món ăn",
+
+      "Nhóm món đã chọn",
     ];
 
     headers.forEach((item, index) => {
@@ -1740,8 +1911,9 @@ exports.exportInvoiceExcel = async (req, res) => {
       sheet.getCell(rowIndex, 7).value = item.company;
       sheet.getCell(rowIndex, 8).value = item.mealCount;
       sheet.getCell(rowIndex, 9).value = item.food;
+      sheet.getCell(rowIndex, 10).value = item.selectionLabel;
 
-      for (let i = 1; i <= 9; i++) {
+      for (let i = 1; i <= 10; i++) {
         const cell = sheet.getCell(rowIndex, i);
 
         cell.font = {
@@ -1753,7 +1925,7 @@ exports.exportInvoiceExcel = async (req, res) => {
         cell.alignment = {
           vertical: "middle",
 
-          horizontal: i === 9 ? "left" : "center",
+          horizontal: i >= 9 ? "left" : "center",
 
           wrapText: true,
         };
@@ -1908,6 +2080,20 @@ exports.exportInvoiceExcel = async (req, res) => {
       rowIndex++;
     });
 
+    rowIndex += 2;
+    sheet.getCell(rowIndex, 1).value = "THỐNG KÊ THEO NHÓM MÓN ĐÃ CHỌN";
+    sheet.getCell(rowIndex, 1).font = { bold: true, size: 14, name: "Times New Roman" };
+    rowIndex++;
+    [["Nhóm món", "Số suất"], ...Object.entries(mealGroupSummary)].forEach((values) => {
+      values.forEach((value, index) => {
+        const cell = sheet.getCell(rowIndex, index + 1);
+        cell.value = value;
+        cell.alignment = { horizontal: index === 0 ? "left" : "center" };
+        cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
+      });
+      rowIndex++;
+    });
+
     // ==========================================
     // Download
     // ==========================================
@@ -1971,6 +2157,15 @@ exports.exportLeftoverExcel = async (req, res) => {
 
     const headers = getMenuReportHeadersForDays(menuDays);
     addReportHeaderKeys(headers);
+    const exportLeftoverPeriods = [...new Map(menuDays.flatMap(({ menu }) =>
+      (menu.mealStructure || getDefaultMealStructure(menu.guestType))
+        .map(({ id, label }) => [id, { id, label }]),
+    )).values()];
+    const exportLeftoverPeriodIds = exportLeftoverPeriods.map(({ id }) => id);
+    const exportLeftoverStructures = Object.fromEntries(menuDays.map(({ menu }) => [
+      normalizeGuestType(menu.guestType),
+      menu.mealStructure || getDefaultMealStructure(menu.guestType),
+    ]));
 
     // =====================================
     // Orders
@@ -2004,6 +2199,7 @@ exports.exportLeftoverExcel = async (req, res) => {
         name: h.label,
         type: h.type,
         category: h.category || "",
+        categoryLabel: h.categoryLabel || "",
         quantity: 0,
         users: [],
       };
@@ -2021,6 +2217,8 @@ exports.exportLeftoverExcel = async (req, res) => {
       if (!day) continue;
 
       const unreceivedMeals = getUnreceivedMeals(day);
+      const guestType = normalizeGuestType(order.user.guestType);
+      const orderStructure = exportLeftoverStructures[guestType] || getDefaultMealStructure(guestType);
 
       const hasFood =
         unreceivedMeals.mains.some((item) => item.quantity > 0) ||
@@ -2029,11 +2227,17 @@ exports.exportLeftoverExcel = async (req, res) => {
 
       if (!hasFood) continue;
       const foods = [];
+      const groupsByPeriod = Object.fromEntries(exportLeftoverPeriodIds.map((period) => [period, []]));
+      for (const period of exportLeftoverPeriodIds) {
+        if (!hasUnreceivedMealForPeriod(unreceivedMeals, period)) continue;
+        const config = orderStructure.find((item) => item.id === period);
+        groupsByPeriod[period] = getSelectedMealGroupsForPeriod(day, period, config)
+          .map((id) => ({ id, label: getMealGroupOptions(config).find((item) => item.id === id)?.label || mealGroupLabels[id] || id }));
+      }
 
       unreceivedMeals.mains.forEach((item) => {
-        foods.push(
-          `${item.name}${item.quantity > 1 ? ` x${item.quantity}` : ""}`,
-        );
+        const periodLabel = ({ breakfast: "Sáng", lunch: "Trưa", dinner: "Chiều" })[item.mealPeriod] || "Trưa";
+        foods.push(`[${periodLabel}] ${item.name}${item.quantity > 1 ? ` x${item.quantity}` : ""}`);
       });
 
       if (unreceivedMeals.drink) {
@@ -2049,23 +2253,24 @@ exports.exportLeftoverExcel = async (req, res) => {
         name: order.user.name,
         email: order.user.email,
         kitchen: order.user.kitchen,
-        guestType: normalizeGuestType(order.user.guestType),
+        guestType,
         company: getCompany(order.user.email, order.user.company),
         foods,
+        groupsByPeriod,
       });
 
       const kitchen = String(order.user.kitchen ?? "K1");
 
       if (!kitchens[kitchen]) {
         kitchens[kitchen] = {};
-        kitchenMealCounts[kitchen] = { lunch: 0, dinner: 0 };
+        kitchenMealCounts[kitchen] = Object.fromEntries(exportLeftoverPeriodIds.map((period) => [period, 0]));
 
         headers.forEach((h) => {
           kitchens[kitchen][h.key] = 0;
         });
       }
 
-      for (const period of ["lunch", "dinner"]) {
+      for (const period of exportLeftoverPeriodIds) {
         if (hasUnreceivedMealForPeriod(unreceivedMeals, period)) {
           kitchenMealCounts[kitchen][period] += 1;
         }
@@ -2180,12 +2385,12 @@ exports.exportLeftoverExcel = async (req, res) => {
         summarySheet.addRow({
           name: item.name,
 
-          type:
+          type: item.categoryLabel || (
             item.type === "main"
               ? "Cơm"
               : item.type === "drink"
                 ? "Món nước"
-                : "Món súp",
+                : "Món súp"),
 
           quantity: item.quantity,
 
@@ -2253,7 +2458,7 @@ exports.exportLeftoverExcel = async (req, res) => {
           row[h.key] = value;
         });
 
-        row.total = kitchenMealCounts[kitchen].lunch + kitchenMealCounts[kitchen].dinner;
+        row.total = Object.values(kitchenMealCounts[kitchen]).reduce((sum, count) => sum + count, 0);
 
         kitchenSheet.addRow(row);
       });
@@ -2285,6 +2490,7 @@ exports.exportLeftoverExcel = async (req, res) => {
       { header: "Bếp", key: "kitchen", width: 10 },
       { header: "Loại Guest", key: "guestType", width: 18 },
       { header: "Công ty", key: "company", width: 22 },
+      { header: "Nhóm món đã chọn", key: "groups", width: 30 },
       { header: "Đã đặt món", key: "foods", width: 70 },
     ];
 
@@ -2302,6 +2508,7 @@ exports.exportLeftoverExcel = async (req, res) => {
         kitchen: user.kitchen,
         guestType: getGuestTypeLabel(user.guestType),
         company: user.company,
+        groups: exportLeftoverPeriods.flatMap(({ id, label }) => (user.groupsByPeriod?.[id] || []).map((group) => `${label}: ${group.label}`)).join("\n"),
         foods: user.foods.join("\n"),
       });
     });

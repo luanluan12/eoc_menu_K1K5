@@ -78,6 +78,7 @@ exports.getTodayCheckins = async (req, res) => {
           },
           $or: [
             { received: true },
+            { receivedBreakfast: true },
             { receivedLunch: true },
             { receivedDinner: true },
           ],
@@ -103,7 +104,7 @@ exports.getTodayCheckins = async (req, res) => {
             employeeId: order.user.employeeId,
           },
           receivedAt:
-            (period === "lunch" ? day.receivedLunchAt : day.receivedDinnerAt) ||
+            (period === "breakfast" ? day.receivedBreakfastAt : period === "lunch" ? day.receivedLunchAt : day.receivedDinnerAt) ||
             day.receivedAt,
           ...getMealsForPeriod(day, period),
         }));
@@ -154,15 +155,6 @@ exports.checkIn = async (req, res) => {
       });
     }
 
-    const mealPeriod = getMealPeriodAt();
-
-    if (!mealPeriod) {
-      return res.status(400).json({
-        success: false,
-        message: "Chỉ có thể nhận suất ăn trong khung giờ 06:00–21:00.",
-      });
-    }
-
     // ======================
     // Tìm Order
     // ======================
@@ -189,12 +181,21 @@ exports.checkIn = async (req, res) => {
           },
         },
       },
-    }).populate("user", "name email kitchen employeeId");
+    }).populate("user", "name email kitchen employeeId guestType");
 
     if (!order) {
       return res.status(404).json({
         success: false,
         message: "Không tìm thấy đơn cho hôm nay.",
+      });
+    }
+
+    const mealPeriod = getMealPeriodAt(new Date(), order.user.guestType);
+
+    if (!mealPeriod) {
+      return res.status(400).json({
+        success: false,
+        message: "Chỉ có thể nhận suất ăn trong khung giờ phục vụ.",
       });
     }
 
@@ -232,8 +233,9 @@ exports.checkIn = async (req, res) => {
     if (!hasMeal) {
       return res.status(400).json({
         success: false,
-        message:
-          mealPeriod === "lunch"
+        message: mealPeriod === "breakfast"
+          ? "Bạn không đăng ký suất ăn buổi sáng hôm nay."
+          : mealPeriod === "lunch"
             ? "Bạn không đăng ký suất ăn buổi trưa hôm nay."
             : "Bạn không đăng ký suất ăn buổi chiều hôm nay.",
       });
@@ -242,8 +244,9 @@ exports.checkIn = async (req, res) => {
     if (isPeriodReceived(day, mealPeriod)) {
       return res.status(409).json({
         success: false,
-        message:
-          mealPeriod === "lunch"
+        message: mealPeriod === "breakfast"
+          ? "Bạn đã nhận suất ăn buổi sáng."
+          : mealPeriod === "lunch"
             ? "Bạn đã nhận suất ăn buổi trưa."
             : "Bạn đã nhận suất ăn buổi chiều.",
       });

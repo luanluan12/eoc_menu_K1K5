@@ -27,6 +27,8 @@ function InvoiceReport() {
 
   const [summary, setSummary] = useState({});
   const [summaryByGuestType, setSummaryByGuestType] = useState({});
+  const [summaryByMealGroup, setSummaryByMealGroup] = useState({});
+  const [summaryByPeriod, setSummaryByPeriod] = useState({});
 
   const totalMeals = Object.values(summary).reduce(
     (total, value) => total + Number(value || 0),
@@ -51,6 +53,8 @@ function InvoiceReport() {
 
       setSummary(res.data.data.summary);
       setSummaryByGuestType(res.data.data.summaryByGuestType || {});
+      setSummaryByMealGroup(res.data.data.summaryByMealGroup || {});
+      setSummaryByPeriod(res.data.data.summaryByPeriod || {});
     } catch (err) {
       toast.error(err.response?.data?.message || "Không tải được báo cáo.");
     } finally {
@@ -162,13 +166,15 @@ function InvoiceReport() {
                 <th className="px-4 py-3 text-center">Số bữa</th>
 
                 <th className="px-4 py-3 text-left">Món ăn</th>
+
+                <th className="px-4 py-3 text-left">Nhóm món</th>
               </tr>
             </thead>
 
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center text-gray-500">
+                  <td colSpan={10} className="py-10 text-center text-gray-500">
                     Không có dữ liệu
                   </td>
                 </tr>
@@ -196,6 +202,8 @@ function InvoiceReport() {
                     <td className="px-4 py-3 text-center font-semibold">{item.mealCount}</td>
 
                     <td className="px-4 py-3">{item.food}</td>
+
+                    <td className="px-4 py-3">{item.selectionLabel || "—"}</td>
                   </tr>
                 ))
               )}
@@ -250,6 +258,10 @@ function InvoiceReport() {
 
                 <div>
                   <span className="font-semibold">Món ăn:</span> {item.food}
+                </div>
+
+                <div>
+                  <span className="font-semibold">Nhóm món:</span> {item.selectionLabel || "—"}
                 </div>
               </div>
             </div>
@@ -312,6 +324,38 @@ function InvoiceReport() {
               <span className="text-sm text-gray-500">suất ăn trong kỳ</span>
             </div>
           ))}
+        </div>
+      </div>
+
+      <div className="rounded-2xl bg-white p-6 shadow">
+        <h2 className="mb-5 text-xl font-bold text-slate-800">Thống kê theo nhóm món đã chọn</h2>
+        {Object.keys(summaryByMealGroup).length === 0 ? (
+          <p className="text-sm text-slate-500">Chưa có dữ liệu thống kê</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {Object.entries(summaryByMealGroup).map(([group, total]) => (
+              <div key={group} className="rounded-xl border border-orange-100 bg-orange-50 p-4">
+                <p className="font-semibold text-slate-700">{group}</p>
+                <strong className="mt-2 block text-2xl text-orange-600">{total}</strong>
+                <span className="text-sm text-slate-500">suất ăn</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl bg-white p-6 shadow">
+        <h2 className="mb-5 text-xl font-bold text-slate-800">Tổng số suất theo buổi</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[["breakfast", "Buổi sáng"], ["lunch", "Buổi trưa"], ["dinner", "Buổi chiều"]]
+            .filter(([period]) => Object.hasOwn(summaryByPeriod, period))
+            .map(([period, label]) => (
+              <div key={period} className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+                <p className="font-semibold text-slate-700">{label}</p>
+                <strong className="mt-2 block text-2xl text-blue-600">{summaryByPeriod[period] || 0}</strong>
+                <span className="text-sm text-slate-500">suất</span>
+              </div>
+            ))}
         </div>
       </div>
     </div>

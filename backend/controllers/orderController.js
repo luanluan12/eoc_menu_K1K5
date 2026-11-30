@@ -37,6 +37,16 @@ const hasSelectedMeal = (days = []) =>
       Boolean(day.soup),
   );
 
+const getDefaultMealStructure = (guestType) => guestType === "expert"
+  ? [
+      { id: "breakfast", label: "Buổi sáng", required: false, autoSelect: true, options: [{ id: "breakfast", label: "Thực đơn sáng" }] },
+      { id: "lunch", label: "Buổi trưa", required: true, options: ["rice", "vegetarian", "noodles", "soup"].map((id) => ({ id, label: id })) },
+    ]
+  : [
+      { id: "lunch", label: "Buổi trưa", required: true, options: ["rice", "vegetarian", "noodles", "soup"].map((id) => ({ id, label: id })) },
+      { id: "dinner", label: "Buổi chiều", required: false, options: ["rice", "vegetarian", "noodles", "soup"].map((id) => ({ id, label: id })) },
+    ];
+
 const saveNewOrCancelledOrder = async ({ existingOrder, userId, menu, days }) => {
   if (
     existingOrder &&
@@ -67,17 +77,17 @@ const buildOrderDays = (menu, days) => {
     throw new Error("Số ngày đặt món phải khớp với menu.");
   }
 
-  const categories = ["rice", "vegetarian", "noodles", "soup"];
+  const mealStructure = menu.mealStructure || getDefaultMealStructure(menu.guestType);
   return menu.days.map((menuDay, dayIndex) => {
     if (menuDay.orderingClosed) {
-      return { date: menuDay.date, mains: [], selections: { lunch: "", dinner: "" }, drink: null, soup: null };
+      return { date: menuDay.date, mains: [], selections: {}, drink: null, soup: null };
     }
 
-    const flexibleMains = ["lunch", "dinner"].flatMap((mealPeriod) =>
-      categories.flatMap((category) =>
+    const flexibleMains = mealStructure.flatMap(({ id: mealPeriod, options }) =>
+      options.flatMap(({ id: category, label: categoryLabel }) =>
         (menuDay.meals?.[mealPeriod]?.[category] || [])
           .filter((dish) => dish?.name?.trim())
-          .map((dish) => ({ dish, mealPeriod, category })),
+          .map((dish) => ({ dish, mealPeriod, category, categoryLabel })),
       ),
     );
     const menuOptions = flexibleMains.length > 0
@@ -87,52 +97,81 @@ const buildOrderDays = (menu, days) => {
           ...(menuDay.drinks || []).map((dish) => ({ dish, mealPeriod: "lunch", category: "noodles" })),
           ...(menuDay.soups || []).map((dish) => ({ dish, mealPeriod: "lunch", category: "soup" })),
         ];
-    const lunchOptions = menuOptions.filter((item) => item.mealPeriod === "lunch");
-    const dinnerOptions = menuOptions.filter((item) => item.mealPeriod === "dinner");
-    if (lunchOptions.length === 0) {
-      throw new Error(`Ngày ${dayIndex + 1}: Buổi trưa chưa có món trong menu.`);
-    }
-
     const requestedMains = (days[dayIndex]?.mains || []).filter((item) => Number(item.quantity || 1) > 0);
     const requestedSelections = days[dayIndex]?.selections || {};
     const selectedCategories = {};
-    for (const period of ["lunch", "dinner"]) {
+    for (const periodConfig of mealStructure) {
+      const period = periodConfig.id;
+      const categories = periodConfig.options.map((option) => option.id);
+      if (periodConfig.choiceGroups?.length) {
+        const requestedPeriod = requestedSelections[period] && typeof requestedSelections[period] === "object"
+          ? requestedSelections[period]
+          : {};
+        const periodHasSelection = Object.values(requestedPeriod).some(Boolean)
+          || requestedMains.some((item) => (item.mealPeriod || "lunch") === period && periodConfig.options.some((option) => option.choiceGroup && option.id === item.category));
+        const periodSelections = {};
+        for (const group of periodConfig.choiceGroups) {
+          const groupOptions = periodConfig.options.filter((option) => option.choiceGroup === group.id);
+          const categoriesFromMains = [...new Set(requestedMains
+            .filter((item) => (item.mealPeriod || "lunch") === period && groupOptions.some((option) => option.id === item.category))
+            .map((item) => item.category))];
+          const selected = requestedPeriod[group.id] || categoriesFromMains[0] || null;
+          if (selected && !groupOptions.some((option) => option.id === selected)) {
+            throw new Error(`Ngày ${dayIndex + 1}: Lựa chọn ${group.label} không hợp lệ.`);
+          }
+          if (categoriesFromMains.some((category) => category !== selected)) {
+            throw new Error(`Ngày ${dayIndex + 1}: Chỉ được chọn một món trong nhóm ${group.label}.`);
+          }
+          if (group.required && (periodConfig.required || periodHasSelection) && !selected) {
+            throw new Error(`Ngày ${dayIndex + 1}: Vui lòng chọn ${group.label}.`);
+          }
+          if (selected) periodSelections[group.id] = selected;
+        }
+        selectedCategories[period] = periodSelections;
+        continue;
+      }
       const categoriesFromMains = [...new Set(requestedMains
-        .filter((item) => (item.mealPeriod === "dinner" ? "dinner" : "lunch") === period)
-        .map((item) => categories.includes(item.category) ? item.category : item.vegetarian ? "vegetarian" : "rice"))];
-      const category = requestedSelections[period] || categoriesFromMains[0] || null;
+        .filter((item) => (item.mealPeriod || "lunch") === period)
+        .map((item) => categories.includes(item.category) ? item.category : ""))].filter(Boolean);
+      const autoOption = periodConfig.autoSelect ? periodConfig.options.find(({ id }) =>
+        (menuDay.meals?.[period]?.[id] || []).some((dish) => dish?.name?.trim()),
+      )?.id : null;
+      const category = autoOption || requestedSelections[period] || categoriesFromMains[0] || null;
       if (category && !categories.includes(category)) {
-        throw new Error(`Ngày ${dayIndex + 1}: Loại món ${period === "lunch" ? "buổi trưa" : "buổi chiều"} không hợp lệ.`);
+        throw new Error(`Ngày ${dayIndex + 1}: Nhóm món ${periodConfig.label} không hợp lệ.`);
       }
       if (categoriesFromMains.some((value) => value !== category)) {
         throw new Error(`Ngày ${dayIndex + 1}: Chỉ được chọn một option cho mỗi buổi.`);
       }
+      if (periodConfig.required && !category) {
+        throw new Error(`Ngày ${dayIndex + 1}: Vui lòng chọn ${periodConfig.label}.`);
+      }
       selectedCategories[period] = category;
     }
-    if (!selectedCategories.lunch) {
-      throw new Error(`Ngày ${dayIndex + 1}: Vui lòng chọn một option buổi trưa.`);
-    }
-    if (selectedCategories.dinner && dinnerOptions.length === 0) {
-      throw new Error(`Ngày ${dayIndex + 1}: Buổi chiều không có menu để chọn.`);
-    }
 
-    const selectedOptions = ["lunch", "dinner"].flatMap((period) => {
-      const category = selectedCategories[period];
-      if (!category) return [];
-      const matches = menuOptions.filter((item) => item.mealPeriod === period && item.category === category);
-      if (matches.length === 0) {
-        throw new Error(`Ngày ${dayIndex + 1}: Option đã chọn không có món trong menu.`);
-      }
-      return matches;
+    const selectedOptions = mealStructure.flatMap(({ id: period, options, choiceGroups }) => {
+      const periodRequired = mealStructure.find((item) => item.id === period)?.required;
+      const periodActive = periodRequired || (choiceGroups?.length && Object.values(selectedCategories[period] || {}).some(Boolean));
+      const selected = choiceGroups?.length
+        ? periodActive ? [...Object.values(selectedCategories[period] || {}), ...options.filter((option) => option.autoSelect).map(({ id }) => id)] : []
+        : [selectedCategories[period]].filter(Boolean);
+      return selected.flatMap((category) => {
+        const matches = menuOptions.filter((item) => item.mealPeriod === period && item.category === category);
+        if (matches.length === 0) {
+          const option = options.find((item) => item.id === category);
+          const requiredGroup = choiceGroups?.find((group) => group.id === option?.choiceGroup && group.required);
+          if (!option?.autoSelect && (requiredGroup || (!choiceGroups?.length && mealStructure.find((item) => item.id === period)?.required))) {
+            throw new Error(`Ngày ${dayIndex + 1}: Nhóm ${option?.label || category} chưa có món trong menu.`);
+          }
+        }
+        return matches;
+      });
     });
 
     return {
       date: menuDay.date,
-      selections: {
-        lunch: selectedCategories.lunch || "",
-        dinner: selectedCategories.dinner || "",
-      },
-      mains: selectedOptions.map(({ dish, mealPeriod, category }) => ({
+      selections: selectedCategories,
+      mains: selectedOptions.map(({ dish, mealPeriod, category, categoryLabel }) => ({
         dishId: dish._id,
         name: dish.name,
         nameEn: dish.nameEn || "",
@@ -140,6 +179,7 @@ const buildOrderDays = (menu, days) => {
         quantity: 1,
         mealPeriod,
         category,
+        categoryLabel,
       })),
       drink: null,
       soup: null,
@@ -561,6 +601,8 @@ exports.adminUpdateOrder = async (req, res) => {
         receivedAt: existingDay?.receivedAt || null,
         receivedLunch: existingDay?.receivedLunch || false,
         receivedLunchAt: existingDay?.receivedLunchAt || null,
+        receivedBreakfast: existingDay?.receivedBreakfast || false,
+        receivedBreakfastAt: existingDay?.receivedBreakfastAt || null,
         receivedDinner: existingDay?.receivedDinner || false,
         receivedDinnerAt: existingDay?.receivedDinnerAt || null,
         review: existingDay?.review || null,
@@ -1568,7 +1610,7 @@ exports.manualCheckin = async (req, res) => {
     const order = await Order.findOne({
       _id: orderId,
       status: "ordered",
-    }).populate("user", "name email kitchen employeeId");
+    }).populate("user", "name email kitchen employeeId guestType");
 
     if (!order) {
       return res.status(404).json({
@@ -1603,12 +1645,12 @@ exports.manualCheckin = async (req, res) => {
       });
     }
 
-    const mealPeriod = getMealPeriodAt();
+    const mealPeriod = getMealPeriodAt(new Date(), order.user.guestType);
 
     if (!mealPeriod) {
       return res.status(400).json({
         success: false,
-        message: "Chỉ có thể check-in trong khung giờ 06:00–21:00.",
+        message: "Chỉ có thể check-in trong khung giờ phục vụ.",
       });
     }
 
@@ -1619,8 +1661,9 @@ exports.manualCheckin = async (req, res) => {
     if (!hasMeal) {
       return res.status(400).json({
         success: false,
-        message:
-          mealPeriod === "lunch"
+        message: mealPeriod === "breakfast"
+          ? "Nhân viên không đăng ký suất ăn buổi sáng."
+          : mealPeriod === "lunch"
             ? "Nhân viên không đăng ký suất ăn buổi trưa."
             : "Nhân viên không đăng ký suất ăn buổi chiều.",
       });
@@ -1629,8 +1672,9 @@ exports.manualCheckin = async (req, res) => {
     if (isPeriodReceived(day, mealPeriod)) {
       return res.status(409).json({
         success: false,
-        message:
-          mealPeriod === "lunch"
+        message: mealPeriod === "breakfast"
+          ? "Nhân viên đã nhận suất ăn buổi sáng."
+          : mealPeriod === "lunch"
             ? "Nhân viên đã nhận suất ăn buổi trưa."
             : "Nhân viên đã nhận suất ăn buổi chiều.",
       });

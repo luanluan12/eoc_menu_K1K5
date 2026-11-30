@@ -1,6 +1,4 @@
 const DISH_ARRAYS = ["mains", "drinks", "soups", "desserts"];
-const PERIODS = ["lunch", "dinner"];
-const CATEGORIES = ["rice", "vegetarian", "noodles", "soup"];
 const translationCache = new Map();
 
 async function translateText(text) {
@@ -48,11 +46,10 @@ async function translateMenuDays(days, previousDays = []) {
     for (const key of DISH_ARRAYS) {
       (day[key] || []).forEach((dish, index) => collect(dish, oldDay[key]?.[index]));
     }
-    for (const period of PERIODS) {
-      for (const category of CATEGORIES) {
-        const dishes = day.meals?.[period]?.[category] || [];
+    for (const [period, groups] of Object.entries(day.meals || {})) {
+      for (const [category, dishes] of Object.entries(groups || {})) {
         const oldDishes = oldDay.meals?.[period]?.[category] || [];
-        dishes.forEach((dish, index) => {
+        (dishes || []).forEach((dish, index) => {
           const oldDish = oldDishes.find((item) => String(item._id) === String(dish._id)) || oldDishes[index];
           collect(dish, oldDish);
         });
