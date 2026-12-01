@@ -90,8 +90,8 @@ function getMealsForDisplay(day, mealStructure = LEGACY_MEAL_STRUCTURE) {
   const flexible = day?.meals || {};
   const legacyMeals = {
     lunch: {
-      rice: day?.mains || [],
-      vegetarian: [],
+      rice: (day?.mains || []).filter((dish) => !dish.vegetarian),
+      vegetarian: (day?.mains || []).filter((dish) => dish.vegetarian),
       noodles: day?.drinks || [],
       soup: day?.soups || [],
     },

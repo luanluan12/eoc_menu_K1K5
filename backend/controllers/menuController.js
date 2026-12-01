@@ -700,31 +700,34 @@ exports.deleteMenu = async (req, res) => {
       });
     }
 
-    // Xóa toàn bộ ảnh trên Cloudflare R2
-
+    // Xóa ảnh cũ và ảnh từ cấu trúc flexible `meals` trên Cloudflare R2.
+    const imagePublicIds = new Set();
     for (const day of menu.days) {
       const dishes = [
         ...(day.mains || []),
         ...(day.drinks || []),
         ...(day.soups || []),
         ...(day.desserts || []),
+        ...Object.values(day.meals || {}).flatMap((period) =>
+          Object.values(period || {}).flat(),
+        ),
       ];
 
       for (const dish of dishes) {
-        if (!dish.imagePublicId) continue;
-
-        try {
-          await deleteMenuImage(dish.imagePublicId);
-        } catch (err) {
-          console.log("Delete R2:", err.message);
-        }
+        if (dish?.imagePublicId) imagePublicIds.add(dish.imagePublicId);
       }
     }
 
-    // Xóa toàn bộ đơn đặt món của tuần này
-    await Order.deleteMany({
-      week: menu.week,
-    });
+    for (const publicId of imagePublicIds) {
+      try {
+        await deleteMenuImage(publicId);
+      } catch (err) {
+        console.log("Delete R2:", err.message);
+      }
+    }
+
+    // Mỗi tuần có menu riêng cho nhân viên và chuyên gia; chỉ xóa đơn của menu này.
+    await Order.deleteMany({ menu: menu._id });
 
     // Xóa Menu
     await menu.deleteOne();

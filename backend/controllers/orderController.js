@@ -112,20 +112,30 @@ const buildOrderDays = (menu, days) => {
       return { date: menuDay.date, mains: [], selections: {}, drink: null, soup: null };
     }
 
-    const flexibleMains = mealStructure.flatMap(({ id: mealPeriod, options }) =>
-      options.flatMap(({ id: category, label: categoryLabel }) =>
-        (menuDay.meals?.[mealPeriod]?.[category] || [])
+    const legacyMeals = {
+      lunch: {
+        rice: (menuDay.mains || []).filter((dish) => !dish.vegetarian),
+        vegetarian: (menuDay.mains || []).filter((dish) => dish.vegetarian),
+        noodles: menuDay.drinks || [],
+        soup: menuDay.soups || [],
+      },
+      dinner: {},
+    };
+    // Some older or partially migrated menus contain both `meals` and legacy
+    // fields. Resolve each category independently so one populated flexible
+    // category does not hide legacy rice (or other categories) on the same day.
+    const menuOptions = mealStructure.flatMap(({ id: mealPeriod, options }) =>
+      options.flatMap(({ id: category, label: categoryLabel }) => {
+        const flexibleDishes = (menuDay.meals?.[mealPeriod]?.[category] || [])
+          .filter((dish) => dish?.name?.trim());
+        const dishes = flexibleDishes.length
+          ? flexibleDishes
+          : legacyMeals[mealPeriod]?.[category] || [];
+        return dishes
           .filter((dish) => dish?.name?.trim())
-          .map((dish) => ({ dish, mealPeriod, category, categoryLabel })),
-      ),
+          .map((dish) => ({ dish, mealPeriod, category, categoryLabel }));
+      }),
     );
-    const menuOptions = flexibleMains.length > 0
-      ? flexibleMains
-      : [
-          ...(menuDay.mains || []).map((dish) => ({ dish, mealPeriod: "lunch", category: dish.vegetarian ? "vegetarian" : "rice" })),
-          ...(menuDay.drinks || []).map((dish) => ({ dish, mealPeriod: "lunch", category: "noodles" })),
-          ...(menuDay.soups || []).map((dish) => ({ dish, mealPeriod: "lunch", category: "soup" })),
-        ];
     const requestedMains = (days[dayIndex]?.mains || []).filter((item) => Number(item.quantity || 1) > 0);
     const requestedSelections = days[dayIndex]?.selections || {};
     const hasAnySelection = mealStructure.some((periodConfig) => {
@@ -991,7 +1001,7 @@ exports.getOrderById = async (req, res) => {
       .populate(
         "user",
 
-        "employeeId name email",
+        "employeeId name email kitchen",
       )
 
       .populate(
@@ -1017,6 +1027,16 @@ exports.getOrderById = async (req, res) => {
       return res.status(403).json({
         success: false,
         message: "Không có quyền.",
+      });
+    }
+
+    if (
+      req.user.role === "admin_kitchen" &&
+      order.user.kitchen !== req.user.kitchen
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Bạn không có quyền xem đơn của bếp khác.",
       });
     }
 

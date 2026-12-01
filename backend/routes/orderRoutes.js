@@ -44,7 +44,12 @@ router.post("/", auth, orderController.createOrder);
 // Get All Orders (Admin)
 // ==========================
 
-router.get("/", auth, orderController.getAllOrders);
+router.get(
+  "/",
+  auth,
+  admin("admin", "admin_kitchen"),
+  orderController.getAllOrders,
+);
 
 // Danh sách đơn của cả tuần, dùng cho quản trị viên rà soát/xóa đơn.
 router.get(
@@ -134,9 +139,9 @@ router.post("/invite", orderController.createOrderFromInvite);
 // Reviews (Admin)
 // ==========================
 
-router.get("/reviews", auth, orderController.getReviews);
+router.get("/reviews", auth, admin("admin", "admin_kitchen"), orderController.getReviews);
 
-router.put("/checkin/manual", auth, orderController.manualCheckin);
+router.put("/checkin/manual", auth, admin("admin", "admin_kitchen"), orderController.manualCheckin);
 
 // ==========================
 // Manual Order (Admin)
