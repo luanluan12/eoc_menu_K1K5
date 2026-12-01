@@ -230,6 +230,41 @@ function WeekMenuContent({
   const mealStructure = getMealStructure(menu);
   const displayedMeals = getMealsForDisplay(day, mealStructure);
 
+  const handleDayChange = (nextDayIndex) => {
+    setCurrentDay(nextDayIndex);
+    const nextOrder = orders[nextDayIndex];
+    const nextActiveCategories = {};
+    const nextActiveChoiceGroups = {};
+
+    mealStructure.forEach((periodConfig) => {
+      const { id: period, options = [], choiceGroups = [] } = periodConfig;
+      const categoryViews = [
+        { id: "rice", optionIds: options.filter((option) => option.choiceGroup || option.autoSelect).map(({ id }) => id) },
+        { id: "vegetarian", optionIds: options.filter((option) => option.id === "vegetarian").map(({ id }) => id) },
+        { id: "noodles", optionIds: options.filter((option) => option.id === "noodles").map(({ id }) => id) },
+        { id: "soup", optionIds: options.filter((option) => option.id === "porridge").map(({ id }) => id) },
+      ].filter((category) => category.optionIds.length > 0);
+      const selection = nextOrder?.selections?.[period];
+      const selectedCategories = typeof selection === "string"
+        ? [selection]
+        : selection && typeof selection === "object"
+          ? Object.values(selection).filter((value) => typeof value === "string")
+          : [];
+      const savedCategory = selectedCategories[0]
+        || nextOrder?.mains.find((item) => item.mealPeriod === period)?.category;
+      const savedView = categoryViews.find((view) => view.optionIds.includes(savedCategory));
+      nextActiveCategories[period] = savedView?.id || categoryViews[0]?.id || "rice";
+
+      const savedGroup = choiceGroups.find((group) => selectedCategories.some((category) =>
+        options.some((option) => option.id === category && option.choiceGroup === group.id),
+      ));
+      if (savedGroup) nextActiveChoiceGroups[period] = savedGroup.id;
+    });
+
+    setActiveCategoryByPeriod(nextActiveCategories);
+    setActiveChoiceGroupByPeriod(nextActiveChoiceGroups);
+  };
+
   const selectOption = (period, category, choiceGroup = null) => {
     setOrders((current) => current.map((orderDay, index) => {
       if (index !== currentDay) return orderDay;
@@ -407,7 +442,7 @@ function WeekMenuContent({
         <DayTabs
           days={menu.days}
           currentDay={currentDay}
-          onChange={setCurrentDay}
+          onChange={handleDayChange}
           completed={isDayCompleted}
         />
       </div>
