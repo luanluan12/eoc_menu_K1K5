@@ -171,8 +171,6 @@ const buildOrderDays = (menu, days) => {
         const requestedPeriod = savedPeriodSelection && typeof savedPeriodSelection === "object"
           ? savedPeriodSelection
           : {};
-        const periodHasSelection = Object.values(requestedPeriod).some(Boolean)
-          || requestedMains.some((item) => (item.mealPeriod || "lunch") === period && periodConfig.options.some((option) => option.choiceGroup && option.id === item.category));
         const periodSelections = {};
         for (const group of periodConfig.choiceGroups) {
           const groupOptions = periodConfig.options.filter((option) => option.choiceGroup === group.id);
@@ -186,10 +184,12 @@ const buildOrderDays = (menu, days) => {
           if (categoriesFromMains.some((category) => category !== selected)) {
             throw new Error(`Ngày ${dayIndex + 1}: Chỉ được chọn một món trong nhóm ${group.label}.`);
           }
-          if (group.required && (periodConfig.required || periodHasSelection) && !selected) {
-            throw new Error(`Ngày ${dayIndex + 1}: Vui lòng chọn ${group.label}.`);
-          }
           if (selected) periodSelections[group.id] = selected;
+        }
+        const missingRequiredGroup = periodConfig.choiceGroups.some((group) => group.required && !periodSelections[group.id]);
+        if (missingRequiredGroup) {
+          selectedCategories[period] = {};
+          continue;
         }
         selectedCategories[period] = periodSelections;
         continue;
@@ -207,16 +207,14 @@ const buildOrderDays = (menu, days) => {
       if (categoriesFromMains.some((value) => value !== category)) {
         throw new Error(`Ngày ${dayIndex + 1}: Chỉ được chọn một option cho mỗi buổi.`);
       }
-      if (periodConfig.required && !category) {
-        throw new Error(`Ngày ${dayIndex + 1}: Vui lòng chọn ${periodConfig.label}.`);
-      }
       selectedCategories[period] = category;
     }
 
     const selectedOptions = mealStructure.flatMap(({ id: period, options, choiceGroups }) => {
-      const periodRequired = mealStructure.find((item) => item.id === period)?.required;
-      const periodActive = periodRequired || (choiceGroups?.length && Object.values(selectedCategories[period] || {}).some(Boolean));
       const periodSelection = selectedCategories[period];
+      const periodActive = choiceGroups?.length && (typeof periodSelection === "string"
+        ? Boolean(periodSelection)
+        : Object.values(periodSelection || {}).some(Boolean));
       const selected = choiceGroups?.length
         ? typeof periodSelection === "string"
           ? [periodSelection]

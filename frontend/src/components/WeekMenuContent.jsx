@@ -331,72 +331,44 @@ function WeekMenuContent({
 
     if (!onSubmit) return;
 
-    const hasDaySelection = (index) => {
+    const hasPeriodSelection = (index, periodConfig) => {
       const orderDay = orders[index];
       if (!orderDay) return false;
-      return mealStructure.some((periodConfig) => {
-        const { id: period, options = [], choiceGroups = [] } = periodConfig;
-        const selection = orderDay.selections?.[period];
-        if (choiceGroups.length) {
-          const hasGroupSelection = choiceGroups.some((group) => Boolean(selection?.[group.id]));
-          const manualOptions = options.filter((option) => !option.choiceGroup && !option.autoSelect);
-          const hasAlternative = typeof selection === "string" && manualOptions.some((option) => option.id === selection);
-          const hasManualDish = orderDay.mains.some((item) => (item.mealPeriod || "lunch") === period
-            && manualOptions.some((option) => option.id === item.category));
-          return hasGroupSelection || hasAlternative || hasManualDish;
-        }
-        const manualOptions = periodConfig.autoSelect ? [] : options.filter((option) => !option.autoSelect);
-        const hasManualSelection = manualOptions.some((option) => option.id === selection)
-          || orderDay.mains.some((item) => (item.mealPeriod || "lunch") === period
-            && manualOptions.some((option) => option.id === item.category));
-        return hasManualSelection;
-      });
+      const { id: period, options = [], choiceGroups = [] } = periodConfig;
+      const selection = orderDay.selections?.[period];
+      if (choiceGroups.length) {
+        const manualOptions = options.filter((option) => !option.choiceGroup && !option.autoSelect);
+        if (typeof selection === "string" && manualOptions.some((option) => option.id === selection)) return true;
+        const hasManualDish = orderDay.mains.some((item) => (item.mealPeriod || "lunch") === period
+          && manualOptions.some((option) => option.id === item.category));
+        if (hasManualDish) return true;
+        const requiredGroups = choiceGroups.filter((group) => group.required);
+        return requiredGroups.length
+          ? requiredGroups.every((group) => Boolean(selection?.[group.id]))
+          : choiceGroups.some((group) => Boolean(selection?.[group.id]));
+      }
+      if (periodConfig.autoSelect) return true;
+      const manualOptions = options.filter((option) => !option.autoSelect);
+      return manualOptions.some((option) => option.id === selection)
+        || orderDay.mains.some((item) => (item.mealPeriod || "lunch") === period
+          && manualOptions.some((option) => option.id === item.category));
     };
 
-    const missingDayIndices = menu.days
-      .map((menuDay, index) => ({ menuDay, index }))
-      .filter(({ menuDay, index }) => !menuDay.orderingClosed && !hasDaySelection(index))
-      .map(({ index }) => index);
+    const missingPeriods = mealStructure
+      .filter((period) => !period.autoSelect)
+      .map((period) => ({ ...period, missingDayIndices: menu.days
+        .map((menuDay, index) => ({ menuDay, index }))
+        .filter(({ menuDay, index }) => !menuDay.orderingClosed && !hasPeriodSelection(index, period))
+        .map(({ index }) => index) }))
+      .filter((period) => period.missingDayIndices.length > 0);
 
-    for (const [index, menuDay] of menu.days.entries()) {
-      if (menuDay.orderingClosed) continue;
-      if (!hasDaySelection(index)) continue;
-      const selected = orders[index]?.mains || [];
-      for (const periodConfig of mealStructure) {
-        if (periodConfig.choiceGroups?.length) {
-          const periodSelection = orders[index]?.selections?.[periodConfig.id];
-          const selectedAlternative = typeof periodSelection === "string" && Boolean(periodSelection);
-          const chosen = periodSelection && typeof periodSelection === "object" ? periodSelection : {};
-          const anyGroupChosen = Object.values(chosen).some(Boolean);
-          const periodActive = periodConfig.required || anyGroupChosen || selectedAlternative;
-          const missingGroup = periodActive && !selectedAlternative ? periodConfig.choiceGroups.find((group) => group.required && !chosen[group.id]) : null;
-          if (missingGroup) {
-            await Swal.fire({ icon: "warning", title: `Vui lòng chọn ${missingGroup.label.toLowerCase()}.`, confirmButtonColor: "#f97316" });
-            setCurrentDay(index);
-            return;
-          }
-          continue;
-        }
-        if (periodConfig.required && !periodConfig.autoSelect) {
-          const chosen = orders[index]?.selections?.[periodConfig.id]
-            || selected.find((item) => item.mealPeriod === periodConfig.id)?.category;
-          if (!chosen) {
-            const title = periodConfig.id === "lunch" ? t("choose_lunch_required") : `Vui lòng chọn ${periodConfig.label.toLowerCase()}.`;
-            await Swal.fire({ icon: "warning", title, confirmButtonColor: "#f97316" });
-            setCurrentDay(index);
-            return;
-          }
-        }
-      }
-    }
-
-    if (missingDayIndices.length) {
+    if (missingPeriods.length) {
       const locale = i18n.language === "en" ? "en-US" : "vi-VN";
-      const missingDatesByPeriod = mealStructure.map((periodConfig) => {
+      const missingDatesByPeriod = missingPeriods.map((periodConfig) => {
         const periodLabel = i18n.language === "en"
           ? periodConfig.labelEn || periodConfig.label
           : periodConfig.label.replace(/^Buổi\s+/i, "");
-        const missingDates = missingDayIndices.map((index) => {
+        const missingDates = periodConfig.missingDayIndices.map((index) => {
           const date = new Date(menu.days[index].date);
           const label = Number.isNaN(date.getTime())
             ? String(menu.days[index].date || "")
