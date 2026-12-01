@@ -84,6 +84,18 @@ const sendOrderConfirmation = async ({ user, menu, order }) => {
   }
 };
 
+const sendOrderConfirmationInBackground = ({ user, userId, menu, order }) => {
+  setImmediate(async () => {
+    try {
+      const recipient = user || await User.findById(userId);
+      if (!recipient) throw new Error("Không tìm thấy user để gửi email xác nhận.");
+      await sendOrderConfirmation({ user: recipient, menu, order });
+    } catch (error) {
+      console.error("Order saved, but confirmation email could not be started:", error.message);
+    }
+  });
+};
+
 // ===========================================
 // Build Order Days
 // Dùng chung cho Create / Update / Invite
@@ -361,9 +373,9 @@ exports.createOrder = async (req, res) => {
         message: "Bạn đã đặt món tuần này.",
       });
     }
-    const user = await User.findById(userId);
-
-    await sendOrderConfirmation({ user, menu, order });
+    // Respond after persistence; an unresponsive email provider must not keep
+    // the user-facing order request open.
+    sendOrderConfirmationInBackground({ userId, menu, order });
 
     return res.status(201).json({
       success: true,
@@ -467,7 +479,7 @@ exports.createOrderFromInvite = async (
       });
     }
 
-    await sendOrderConfirmation({ user, menu, order });
+    sendOrderConfirmationInBackground({ user, menu, order });
 
     return res.status(201).json({
       success: true,
