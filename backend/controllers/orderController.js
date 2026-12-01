@@ -128,6 +128,26 @@ const buildOrderDays = (menu, days) => {
         ];
     const requestedMains = (days[dayIndex]?.mains || []).filter((item) => Number(item.quantity || 1) > 0);
     const requestedSelections = days[dayIndex]?.selections || {};
+    const hasAnySelection = mealStructure.some((periodConfig) => {
+      const { id: period, options = [], choiceGroups = [] } = periodConfig;
+      const selection = requestedSelections[period];
+      if (choiceGroups.length) {
+        const hasGroupSelection = choiceGroups.some((group) => Boolean(selection?.[group.id]));
+        const manualOptions = options.filter((option) => !option.choiceGroup && !option.autoSelect);
+        const hasAlternative = typeof selection === "string" && manualOptions.some((option) => option.id === selection);
+        const hasManualDish = requestedMains.some((item) => (item.mealPeriod || "lunch") === period
+          && manualOptions.some((option) => option.id === item.category));
+        return hasGroupSelection || hasAlternative || hasManualDish;
+      }
+      const manualOptions = periodConfig.autoSelect ? [] : options.filter((option) => !option.autoSelect);
+      const hasManualSelection = manualOptions.some((option) => option.id === selection)
+        || requestedMains.some((item) => (item.mealPeriod || "lunch") === period
+          && manualOptions.some((option) => option.id === item.category));
+      return hasManualSelection;
+    });
+    if (!hasAnySelection) {
+      return { date: menuDay.date, mains: [], selections: {}, drink: null, soup: null };
+    }
     const selectedCategories = {};
     for (const periodConfig of mealStructure) {
       const period = periodConfig.id;

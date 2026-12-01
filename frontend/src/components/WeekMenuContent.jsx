@@ -331,8 +331,36 @@ function WeekMenuContent({
 
     if (!onSubmit) return;
 
+    const hasDaySelection = (index) => {
+      const orderDay = orders[index];
+      if (!orderDay) return false;
+      return mealStructure.some((periodConfig) => {
+        const { id: period, options = [], choiceGroups = [] } = periodConfig;
+        const selection = orderDay.selections?.[period];
+        if (choiceGroups.length) {
+          const hasGroupSelection = choiceGroups.some((group) => Boolean(selection?.[group.id]));
+          const manualOptions = options.filter((option) => !option.choiceGroup && !option.autoSelect);
+          const hasAlternative = typeof selection === "string" && manualOptions.some((option) => option.id === selection);
+          const hasManualDish = orderDay.mains.some((item) => (item.mealPeriod || "lunch") === period
+            && manualOptions.some((option) => option.id === item.category));
+          return hasGroupSelection || hasAlternative || hasManualDish;
+        }
+        const manualOptions = periodConfig.autoSelect ? [] : options.filter((option) => !option.autoSelect);
+        const hasManualSelection = manualOptions.some((option) => option.id === selection)
+          || orderDay.mains.some((item) => (item.mealPeriod || "lunch") === period
+            && manualOptions.some((option) => option.id === item.category));
+        return hasManualSelection;
+      });
+    };
+
+    const missingDayIndices = menu.days
+      .map((menuDay, index) => ({ menuDay, index }))
+      .filter(({ menuDay, index }) => !menuDay.orderingClosed && !hasDaySelection(index))
+      .map(({ index }) => index);
+
     for (const [index, menuDay] of menu.days.entries()) {
       if (menuDay.orderingClosed) continue;
+      if (!hasDaySelection(index)) continue;
       const selected = orders[index]?.mains || [];
       for (const periodConfig of mealStructure) {
         if (periodConfig.choiceGroups?.length) {
@@ -360,6 +388,31 @@ function WeekMenuContent({
           }
         }
       }
+    }
+
+    if (missingDayIndices.length) {
+      const locale = i18n.language === "en" ? "en-US" : "vi-VN";
+      const missingDates = missingDayIndices.map((index) => {
+        const date = new Date(menu.days[index].date);
+        const label = Number.isNaN(date.getTime())
+          ? String(menu.days[index].date || "")
+          : new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "numeric" }).format(date);
+        const escapedLabel = label.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+        return `<li>${escapedLabel}</li>`;
+      }).join("");
+      const confirmation = await Swal.fire({
+        icon: "warning",
+        title: t("confirm_order_title"),
+        html: `<p>${t("confirm_order_content")}</p><ul style="margin:8px 0;padding-left:24px;text-align:left">${missingDates}</ul><p>${t("confirm_order_warning")}</p>`,
+        showCancelButton: true,
+        confirmButtonText: t("confirm_order"),
+        cancelButtonText: t("go_back"),
+        confirmButtonColor: "#f97316",
+        cancelButtonColor: "#64748b",
+        reverseButtons: true,
+        focusCancel: true,
+      });
+      if (!confirmation.isConfirmed) return;
     }
 
     try {
