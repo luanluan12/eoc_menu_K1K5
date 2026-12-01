@@ -392,18 +392,25 @@ function WeekMenuContent({
 
     if (missingDayIndices.length) {
       const locale = i18n.language === "en" ? "en-US" : "vi-VN";
-      const missingDates = missingDayIndices.map((index) => {
+      const missingDatesByPeriod = mealStructure.map((periodConfig) => {
+        const periodLabel = i18n.language === "en"
+          ? periodConfig.labelEn || periodConfig.label
+          : periodConfig.label.replace(/^Buổi\s+/i, "");
+        const missingDates = missingDayIndices.map((index) => {
         const date = new Date(menu.days[index].date);
         const label = Number.isNaN(date.getTime())
           ? String(menu.days[index].date || "")
           : new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "numeric" }).format(date);
         const escapedLabel = label.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-        return `<li>${escapedLabel}</li>`;
+          return escapedLabel;
+        }).join(", ");
+        const escapedPeriodLabel = periodLabel.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+        return `<p style="margin:6px 0;text-align:left"><strong>${escapedPeriodLabel}:</strong> ${missingDates}</p>`;
       }).join("");
       const confirmation = await Swal.fire({
         icon: "warning",
         title: t("confirm_order_title"),
-        html: `<p>${t("confirm_order_content")}</p><ul style="margin:8px 0;padding-left:24px;text-align:left">${missingDates}</ul><p>${t("confirm_order_warning")}</p>`,
+        html: `<p>${t("confirm_order_content")}</p><div style="margin:8px auto;max-width:420px">${missingDatesByPeriod}</div><p>${t("confirm_order_warning")}</p>`,
         showCancelButton: true,
         confirmButtonText: t("confirm_order"),
         cancelButtonText: t("go_back"),
