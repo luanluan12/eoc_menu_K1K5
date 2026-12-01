@@ -515,6 +515,15 @@ function WeekMenuContent({
                       const expertCategorySelected = id === "rice"
                         ? Boolean(selectedExpertMenu)
                         : id === "vegetarian" && expertLunchSelection === "vegetarian";
+                      const savedSelection = orders[currentDay]?.selections?.[period];
+                      const categoryComplete = expertLunchFlow
+                        ? expertCategorySelected
+                        : id === "rice" && choiceGroups.length > 0
+                          ? choiceGroups.every((group) => Boolean(savedSelection?.[group.id]))
+                          : categoryViews.find((category) => category.id === id)?.optionIds.some((optionId) =>
+                            (typeof savedSelection === "string" ? savedSelection === optionId : Object.values(savedSelection || {}).includes(optionId))
+                            || orders[currentDay]?.mains.some((item) => item.mealPeriod === period && item.category === optionId),
+                          );
                       return <button key={id} type="button" aria-pressed={active} onClick={() => {
                         setActiveCategoryByPeriod((value) => ({ ...value, [period]: id }));
                         if (expertLunchFlow && editable && !isReadonly && !isDayClosed && id === "rice" && expertLunchSelection === "vegetarian") {
@@ -530,7 +539,7 @@ function WeekMenuContent({
                           const optionId = categoryViews.find((category) => category.id === id)?.optionIds.find((candidate) => !options.find((option) => option.id === candidate)?.choiceGroup);
                           if (optionId && orders[currentDay]?.selections?.[period] !== optionId) selectOption(period, optionId);
                         }
-                      }} className={`flex min-h-12 min-w-[150px] shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition sm:w-full sm:min-w-0 ${active ? "border-orange-500 bg-orange-500 text-white shadow-sm" : "border-orange-100 bg-white/90 text-slate-700 hover:border-orange-300 hover:bg-orange-50"}`}><Icon size={18} className={active ? "text-white" : "text-orange-600"}/><span className="min-w-0 flex-1">{label}</span>{expertLunchFlow ? <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${expertCategorySelected ? "border-white bg-white text-orange-600" : active ? "border-white/80" : "border-slate-300 bg-white text-white"}`}>{expertCategorySelected && <Check size={14} strokeWidth={3}/>}</span> : active && <Check size={17}/>}</button>;
+                      }} className={`flex min-h-12 min-w-[150px] shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition sm:w-full sm:min-w-0 ${active ? "border-orange-500 bg-orange-500 text-white shadow-sm" : "border-orange-100 bg-white/90 text-slate-700 hover:border-orange-300 hover:bg-orange-50"}`}><Icon size={18} className={active ? "text-white" : "text-orange-600"}/><span className="min-w-0 flex-1">{label}</span><span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${categoryComplete ? "border-white bg-white text-orange-600" : active ? "border-white/80 text-transparent" : "border-slate-300 bg-white text-transparent"}`} aria-hidden="true">{categoryComplete && <Check size={14} strokeWidth={3}/>}</span></button>;
                     })}
                   </div>
                   <div className="flex min-h-[270px] items-center justify-center p-3 sm:items-stretch sm:p-0">
