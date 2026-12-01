@@ -88,12 +88,7 @@ function getMealStructure(menu) {
 
 function getMealsForDisplay(day, mealStructure = LEGACY_MEAL_STRUCTURE) {
   const flexible = day?.meals || {};
-  const hasFlexibleDishes = mealStructure.some(({ id: period, options }) =>
-    options.some(({ id: category }) => (flexible[period]?.[category] || []).length > 0),
-  );
-  if (hasFlexibleDishes) return flexible;
-
-  return {
+  const legacyMeals = {
     lunch: {
       rice: day?.mains || [],
       vegetarian: [],
@@ -102,6 +97,20 @@ function getMealsForDisplay(day, mealStructure = LEGACY_MEAL_STRUCTURE) {
     },
     dinner: { rice: [], vegetarian: [], noodles: [], soup: [] },
   };
+
+  return Object.fromEntries(mealStructure.map(({ id: period, options = [] }) => {
+    const flexiblePeriod = flexible[period] || {};
+    const legacyPeriod = legacyMeals[period] || {};
+    const categories = new Set([...Object.keys(legacyPeriod), ...Object.keys(flexiblePeriod), ...options.map(({ id }) => id)]);
+    const meals = Object.fromEntries([...categories].map((category) => {
+      const currentDishes = flexiblePeriod[category];
+      const legacyDishes = legacyPeriod[category];
+      return [category, Array.isArray(currentDishes) && currentDishes.length > 0
+        ? currentDishes
+        : Array.isArray(legacyDishes) ? legacyDishes : []];
+    }));
+    return [period, meals];
+  }));
 }
 
 function makeOrderDays(menuDays = [], initialOrder = null, mealStructure = LEGACY_MEAL_STRUCTURE) {
