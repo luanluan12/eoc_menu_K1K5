@@ -68,8 +68,6 @@ function WeekMenu() {
 
       toast.success("Đặt món thành công.");
 
-      await loadData();
-
       return true;
     } catch (err) {
       toast.error(err.response?.data?.message || "Có lỗi xảy ra.");
