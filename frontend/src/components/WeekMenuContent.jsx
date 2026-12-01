@@ -397,25 +397,34 @@ function WeekMenuContent({
           ? periodConfig.labelEn || periodConfig.label
           : periodConfig.label.replace(/^Buổi\s+/i, "");
         const missingDates = missingDayIndices.map((index) => {
-        const date = new Date(menu.days[index].date);
-        const label = Number.isNaN(date.getTime())
-          ? String(menu.days[index].date || "")
-          : new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "numeric" }).format(date);
-        const escapedLabel = label.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-          return escapedLabel;
-        }).join(", ");
+          const date = new Date(menu.days[index].date);
+          const label = Number.isNaN(date.getTime())
+            ? String(menu.days[index].date || "")
+            : new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "numeric" }).format(date);
+          const escapedLabel = label.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+          return `<span class="missing-days-date">${escapedLabel}</span>`;
+        }).join("");
         const escapedPeriodLabel = periodLabel.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-        return `<p style="margin:6px 0;text-align:left"><strong>${escapedPeriodLabel}:</strong> ${missingDates}</p>`;
+        return `<section class="missing-days-period"><h3>${escapedPeriodLabel}</h3><div class="missing-days-date-list">${missingDates}</div></section>`;
       }).join("");
       const confirmation = await Swal.fire({
         icon: "warning",
         title: t("confirm_order_title"),
-        html: `<p>${t("confirm_order_content")}</p><div style="margin:8px auto;max-width:420px">${missingDatesByPeriod}</div><p>${t("confirm_order_warning")}</p>`,
+        html: `<div class="missing-days-content"><p class="missing-days-intro">${t("confirm_order_content")}</p><div class="missing-days-periods">${missingDatesByPeriod}</div><p class="missing-days-warning">${t("confirm_order_warning")}</p></div>`,
+        width: 680,
+        padding: "30px",
         showCancelButton: true,
         confirmButtonText: t("confirm_order"),
         cancelButtonText: t("go_back"),
         confirmButtonColor: "#f97316",
         cancelButtonColor: "#64748b",
+        customClass: {
+          popup: "missing-days-popup",
+          htmlContainer: "missing-days-html-container",
+          actions: "missing-days-actions",
+          confirmButton: "missing-days-confirm-button",
+          cancelButton: "missing-days-cancel-button",
+        },
         reverseButtons: true,
         focusCancel: true,
       });
