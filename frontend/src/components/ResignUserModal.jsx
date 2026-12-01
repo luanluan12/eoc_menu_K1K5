@@ -85,11 +85,11 @@ function ResignUserModal({ open, user, onClose, onSuccess }) {
               value={date}
               min={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-xl border p-3 outline-none focus:border-blue-500"
+              className="w-full rounded-xl border p-3 outline-none focus:border-orange-500"
             />
           </div>
 
-          <div className="rounded-xl bg-blue-50 p-4 text-sm leading-7 text-gray-700">
+          <div className="rounded-xl bg-orange-50 p-4 text-sm leading-7 text-gray-700">
             <div>✓ Hủy toàn bộ suất ăn từ ngày được chọn.</div>
 
             <div>✓ Đến đúng ngày này tài khoản sẽ tự bị khóa.</div>

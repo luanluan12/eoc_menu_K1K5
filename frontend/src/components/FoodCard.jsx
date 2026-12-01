@@ -65,8 +65,8 @@ const displaySubtitle =
 
                 ${
                     selected
-                        ? "border-blue-500 shadow-lg"
-                        : "border-gray-200 hover:border-blue-300 hover:shadow-md"
+                        ? "border-orange-500 shadow-lg"
+                        : "border-gray-200 hover:border-orange-300 hover:shadow-md"
                 }
 
                 ${
@@ -83,7 +83,7 @@ const displaySubtitle =
 
                 selected && (
 
-                    <div className="absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-blue-500 shadow sm:h-9 sm:w-9">
+                    <div className="absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-orange-500 shadow sm:h-9 sm:w-9">
 
                         <Check
 
@@ -101,7 +101,7 @@ const displaySubtitle =
             {
     food.vegetarian && (
 
-        <div className="absolute left-2 top-2 z-20 rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white shadow">
+        <div className="absolute left-2 top-2 z-20 rounded-full bg-orange-600 px-3 py-1 text-xs font-bold text-white shadow">
 
             🌱 {t("vegetarian")}
 
@@ -238,8 +238,8 @@ const displaySubtitle =
 
                                         ${
                                             selected
-                                                ? "bg-blue-100 text-blue-600"
-                                                : "border border-gray-300 bg-white text-gray-600 hover:bg-blue-100"
+                                                ? "bg-orange-100 text-orange-600"
+                                                : "border border-gray-300 bg-white text-gray-600 hover:bg-orange-100"
                                         }
                                     `}
 

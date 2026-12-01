@@ -100,8 +100,8 @@ function Report() {
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="px-5 py-6 sm:px-8 sm:py-8">
             <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-100">
-                <FileText size={28} className="text-blue-600" />
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-orange-100">
+                <FileText size={28} className="text-orange-600" />
               </div>
 
               <div className="min-w-0">
@@ -120,7 +120,7 @@ function Report() {
             <div className="flex min-w-max sm:min-w-0">
               <TabButton
                 active={tab === "daily"}
-                color="blue"
+                color="orange"
                 onClick={() => setTab("daily")}
               >
                 Daily Report
@@ -128,7 +128,7 @@ function Report() {
 
               <TabButton
                 active={tab === "invoice"}
-                color="blue"
+                color="orange"
                 onClick={() => setTab("invoice")}
               >
                 Invoice Report
@@ -158,7 +158,7 @@ function Report() {
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none transition focus:border-blue-500"
+                  className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none transition focus:border-orange-500"
                 />
               </div>
 
@@ -166,7 +166,7 @@ function Report() {
                 <button
                   onClick={tab === "daily" ? handleLoad : loadLeftover}
                   disabled={loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 py-3 font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
                 >
                   {loading ? (
                     <Loader2 className="animate-spin" size={18} />
@@ -182,7 +182,7 @@ function Report() {
                     tab === "daily" ? handleExport : handleLeftoverExport
                   }
                   disabled={exporting}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 py-3 font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
                 >
                   {exporting ? (
                     <Loader2 className="animate-spin" size={18} />
@@ -211,7 +211,7 @@ function Report() {
 
 function TabButton({ active, color, onClick, children }) {
   const activeClass = {
-    blue: "border-blue-600 bg-white text-blue-600",
+    orange: "border-orange-600 bg-white text-orange-600",
     red: "border-red-600 bg-white text-red-600",
   }[color];
 
@@ -325,7 +325,7 @@ function DailyPeriodReport({ report, period, periodLabel: configuredPeriodLabel 
       <section>
         <div className="mb-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800">
-            <PieChart size={20} className="text-blue-600" />
+            <PieChart size={20} className="text-orange-600" />
             Tổng số lượng suất ăn
           </h2>
 
@@ -349,7 +349,7 @@ function DailyPeriodReport({ report, period, periodLabel: configuredPeriodLabel 
                   {report.totals[header.key || header.name] || 0}
                 </strong>
 
-                <span className="shrink-0 rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-600">
+                <span className="shrink-0 rounded-full bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-600">
                   suất
                 </span>
               </div>
@@ -361,11 +361,11 @@ function DailyPeriodReport({ report, period, periodLabel: configuredPeriodLabel 
       {/* Thống kê theo bếp - Desktop */}
       <section className="hidden overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:block">
         <SectionHeader
-          icon={<BarChart3 size={20} className="text-blue-600" />}
+          icon={<BarChart3 size={20} className="text-orange-600" />}
           title="Thống kê theo bếp"
           description="Tổng số lượng suất ăn của từng bếp"
           badge={`${report.kitchens.length} bếp`}
-          badgeClass="bg-blue-50 text-blue-600"
+          badgeClass="bg-orange-50 text-orange-600"
         />
 
         <div className="overflow-x-auto">
@@ -401,7 +401,7 @@ function DailyPeriodReport({ report, period, periodLabel: configuredPeriodLabel 
                   ))}
 
                   <td className="px-4 py-4 text-center">
-                    <span className="rounded-lg bg-blue-100 px-3 py-2 font-bold text-blue-700">
+                    <span className="rounded-lg bg-orange-100 px-3 py-2 font-bold text-orange-700">
                       {kitchen.periodTotals?.[period] ?? kitchen.total}
                     </span>
                   </td>
@@ -428,7 +428,7 @@ function DailyPeriodReport({ report, period, periodLabel: configuredPeriodLabel 
                 <p className="mt-1 text-xs text-slate-500">{periodLabel}</p>
               </div>
 
-              <span className="shrink-0 rounded-full bg-blue-100 px-4 py-2 text-sm font-bold text-blue-700">
+              <span className="shrink-0 rounded-full bg-orange-100 px-4 py-2 text-sm font-bold text-orange-700">
                 {kitchen.periodTotals?.[period] ?? kitchen.total} suất
               </span>
             </div>
@@ -449,11 +449,11 @@ function DailyPeriodReport({ report, period, periodLabel: configuredPeriodLabel 
       {/* Danh sách nhân viên - Desktop */}
       <section className="hidden overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:block">
         <SectionHeader
-          icon={<BarChart3 size={20} className="text-blue-600" />}
+          icon={<BarChart3 size={20} className="text-orange-600" />}
           title="Danh sách nhân viên"
           description="Tên, bếp, loại Guest, công ty và suất ăn từng nhân viên"
           badge={`${rows.length} nhân viên`}
-          badgeClass="bg-blue-50 text-blue-700"
+          badgeClass="bg-orange-50 text-orange-700"
         />
 
         <div className="max-h-[550px] overflow-auto">
@@ -722,7 +722,7 @@ function LeftoverPeriodReport({ leftover, period, periodLabel: configuredPeriodL
                     ))}
 
                     <td className="px-4 py-3 text-center">
-                      <span className="rounded-lg bg-blue-100 px-3 py-2 font-bold text-blue-700">
+                      <span className="rounded-lg bg-orange-100 px-3 py-2 font-bold text-orange-700">
                         {kitchen.periodTotals?.[period] ?? kitchen.total}
                       </span>
                     </td>
@@ -743,7 +743,7 @@ function LeftoverPeriodReport({ leftover, period, periodLabel: configuredPeriodL
                 Bếp {kitchen.kitchen}
               </h3>
               <div className="mb-4">
-                <span className="rounded-full bg-blue-100 px-4 py-2 text-sm font-bold text-blue-700">
+                <span className="rounded-full bg-orange-100 px-4 py-2 text-sm font-bold text-orange-700">
                   Tổng: {kitchen.periodTotals?.[period] ?? kitchen.total} suất
                 </span>
               </div>
@@ -902,7 +902,7 @@ function TableHeader({ children, align = "left" }) {
 
 function KitchenBadge({ kitchen }) {
   return (
-    <span className="shrink-0 rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
+    <span className="shrink-0 rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700">
       Bếp {kitchen}
     </span>
   );
@@ -912,7 +912,7 @@ function CountBadge({ value }) {
   if (!value) return <span className="text-slate-300">—</span>;
 
   return (
-    <span className="inline-flex min-w-[36px] items-center justify-center rounded-lg bg-blue-50 px-2 py-1 text-sm font-semibold text-blue-700">
+    <span className="inline-flex min-w-[36px] items-center justify-center rounded-lg bg-orange-50 px-2 py-1 text-sm font-semibold text-orange-700">
       {value}
     </span>
   );
@@ -933,7 +933,7 @@ function FoodCard({ name, value }) {
 
 function FoodTag({ food }) {
   return (
-    <span className="break-words rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-700">
+    <span className="break-words rounded-full bg-orange-100 px-3 py-1 text-sm text-orange-700">
       {food}
     </span>
   );

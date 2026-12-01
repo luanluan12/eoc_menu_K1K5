@@ -101,7 +101,7 @@ function Dashboard() {
 
             icon: <FaUsers size={28} />,
 
-            color: "bg-blue-100 text-blue-600",
+            color: "bg-orange-100 text-orange-600",
 
         },
 
@@ -113,7 +113,7 @@ function Dashboard() {
 
             icon: <FaClipboardList size={28} />,
 
-            color: "bg-blue-100 text-blue-500",
+            color: "bg-orange-100 text-orange-500",
 
         },
 
@@ -137,7 +137,7 @@ function Dashboard() {
 
             icon: <FaCheckCircle size={28} />,
 
-            color: "bg-blue-100 text-blue-600",
+            color: "bg-orange-100 text-orange-600",
 
         }
 
@@ -167,9 +167,9 @@ function Dashboard() {
 
                 backgroundColor: [
 
-                    "#3b82f6",
+                    "#f97316",
 
-                    "#3b82f6"
+                    "#f97316"
 
                 ],
 
@@ -335,13 +335,13 @@ function Dashboard() {
 
                                         </td>
 
-                                        <td className="text-center text-blue-600">
+                                        <td className="text-center text-orange-600">
 
                                             {item.received}
 
                                         </td>
 
-                                        <td className="text-center text-blue-500">
+                                        <td className="text-center text-orange-500">
 
                                             {item.pending}
 

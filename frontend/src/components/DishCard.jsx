@@ -27,8 +27,8 @@ function DishCard({
 
                 ${
                     selected
-                        ? "border-blue-500 shadow-md"
-                        : "border-gray-200 hover:-translate-y-1 hover:border-blue-300 hover:shadow-md"
+                        ? "border-orange-500 shadow-md"
+                        : "border-gray-200 hover:-translate-y-1 hover:border-orange-300 hover:shadow-md"
                 }
             `}
         >

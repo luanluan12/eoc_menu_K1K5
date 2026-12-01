@@ -15,7 +15,7 @@ const buildReminder = (user) => {
           <h2>Hello ${user.name},</h2>
           <p>You have not placed your meal order for next week yet.</p>
           <p>Please sign in and place your order before the deadline so the kitchen can prepare your meal.</p>
-          <p style="margin:24px 0;"><a href="${frontendUrl}/" style="background:#2563eb;color:white;padding:12px 20px;text-decoration:none;border-radius:6px;display:inline-block;">Place your order</a></p>
+          <p style="margin:24px 0;"><a href="${frontendUrl}/" style="background:#f97316;color:white;padding:12px 20px;text-decoration:none;border-radius:6px;display:inline-block;">Place your order</a></p>
           <p>Thank you.</p><hr><p style="font-size:12px;color:#777;">This email was sent automatically by the Food Ordering System.</p>
         </div>
       `,
@@ -29,7 +29,7 @@ const buildReminder = (user) => {
         <h2>Xin chào ${user.name},</h2>
         <p>Bạn vẫn chưa đặt suất ăn cho <strong>tuần tới</strong>.</p>
         <p>Vui lòng đăng nhập vào hệ thống và hoàn tất việc đặt món trước thời hạn để bộ phận bếp có thể chuẩn bị đầy đủ.</p>
-        <p style="margin:24px 0;"><a href="${frontendUrl}/" style="background:#2563eb;color:white;padding:12px 20px;text-decoration:none;border-radius:6px;display:inline-block;">Đặt món ngay</a></p>
+        <p style="margin:24px 0;"><a href="${frontendUrl}/" style="background:#f97316;color:white;padding:12px 20px;text-decoration:none;border-radius:6px;display:inline-block;">Đặt món ngay</a></p>
         <p>Xin cảm ơn!</p><hr><p style="font-size:12px;color:#777;">Đây là email được gửi tự động từ hệ thống đặt suất ăn.</p>
       </div>
     `,

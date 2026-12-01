@@ -103,7 +103,7 @@ function ManualOrderModal({ open, onClose, onSuccess }) {
                 value={menu?._id || ""}
                 onChange={handleMenuChange}
                 disabled={loading}
-                className="w-full rounded-2xl border bg-white px-4 py-3 outline-none focus:border-blue-500 disabled:opacity-60"
+                className="w-full rounded-2xl border bg-white px-4 py-3 outline-none focus:border-orange-500 disabled:opacity-60"
               >
                 {menus.map((item) => (
                   <option key={item._id} value={item._id}>
@@ -122,7 +122,7 @@ function ManualOrderModal({ open, onClose, onSuccess }) {
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
                   placeholder="Tìm theo mã NV, tên hoặc email..."
-                  className="w-full rounded-2xl border pl-12 pr-4 py-3 outline-none focus:border-blue-500"
+                  className="w-full rounded-2xl border pl-12 pr-4 py-3 outline-none focus:border-orange-500"
                 />
               </div>
             </div>
@@ -140,7 +140,7 @@ function ManualOrderModal({ open, onClose, onSuccess }) {
                     <button
                       key={user._id}
                       onClick={() => setSelectedUser(user)}
-                      className="rounded-2xl border p-5 text-left transition hover:border-blue-500 hover:bg-blue-50"
+                      className="rounded-2xl border p-5 text-left transition hover:border-orange-500 hover:bg-orange-50"
                     >
                       <h3 className="text-lg font-bold">{user.name}</h3>
 
@@ -150,7 +150,7 @@ function ManualOrderModal({ open, onClose, onSuccess }) {
 
                       <p className="text-sm text-gray-500">{user.email}</p>
 
-                      <span className="mt-3 inline-block rounded-full bg-blue-100 px-3 py-1 text-xs text-blue-700">
+                      <span className="mt-3 inline-block rounded-full bg-orange-100 px-3 py-1 text-xs text-orange-700">
                         Bếp {user.kitchen}
                       </span>
                     </button>
@@ -161,7 +161,7 @@ function ManualOrderModal({ open, onClose, onSuccess }) {
           </div>
         ) : (
           <div className="overflow-y-auto">
-            <div className="border-b bg-blue-50 px-8 py-4">
+            <div className="border-b bg-orange-50 px-8 py-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-bold">{selectedUser.name}</h3>

@@ -18,9 +18,9 @@ function MenuWeekCard({
   const lastDay = formatDate(menu.days?.[menu.days.length - 1]?.date);
 
   const statusColor = {
-    draft: "bg-blue-100 text-blue-700",
+    draft: "bg-orange-100 text-orange-700",
 
-    published: "bg-blue-100 text-blue-700",
+    published: "bg-orange-100 text-orange-700",
 
     closed: "bg-red-100 text-red-700",
   };
@@ -61,7 +61,7 @@ function MenuWeekCard({
 
         <button
           onClick={() => onEdit(menu)}
-          className="rounded-lg bg-blue-500 p-3 text-white"
+          className="rounded-lg bg-orange-500 p-3 text-white"
         >
           <FaEdit />
         </button>
@@ -69,7 +69,7 @@ function MenuWeekCard({
         {menu.status !== "published" && (
           <button
             onClick={() => onPublish(menu._id)}
-            className="rounded-lg bg-blue-500 p-3 text-white"
+            className="rounded-lg bg-orange-500 p-3 text-white"
           >
             <FaUpload />
           </button>

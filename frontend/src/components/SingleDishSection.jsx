@@ -42,13 +42,13 @@ function SingleDishSection({
                         rounded-[24px]
                         border-2
                         border-dashed
-                        border-blue-300
-                        bg-blue-50
+                        border-orange-300
+                        bg-orange-50
                         transition-all
                         duration-300
                         hover:-translate-y-1
-                        hover:border-blue-500
-                        hover:bg-blue-100
+                        hover:border-orange-500
+                        hover:bg-orange-100
                         hover:shadow-lg
                     "
                 >
@@ -68,11 +68,11 @@ function SingleDishSection({
                     >
                         <Plus
                             size={30}
-                            className="text-blue-500"
+                            className="text-orange-500"
                         />
                     </div>
 
-                    <p className="mt-5 text-lg font-bold text-blue-600">
+                    <p className="mt-5 text-lg font-bold text-orange-600">
                         Thêm món
                     </p>
                 </button>

@@ -432,7 +432,7 @@ function WeekMenuContent({
           title: "🎉 Đặt hộ thành công",
           text: "Đã tạo đơn đặt món cho nhân viên.",
           confirmButtonText: "Đóng",
-          confirmButtonColor: "#3b82f6",
+          confirmButtonColor: "#f97316",
         });
 
         return;
@@ -443,7 +443,7 @@ function WeekMenuContent({
         title: `🎉 ${t("order_success_title")}`,
         text: t("order_success_message"),
         confirmButtonText: t("view_history"),
-        confirmButtonColor: "#3b82f6",
+        confirmButtonColor: "#f97316",
         allowOutsideClick: false,
       });
 

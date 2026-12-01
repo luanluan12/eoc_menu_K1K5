@@ -219,7 +219,7 @@ function UserModal({ open, onClose, onSave, editingUser, saving = false }) {
           <button
             onClick={handleSubmit}
             disabled={saving}
-            className="rounded-lg bg-blue-600 px-6 py-3 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-lg bg-orange-600 px-6 py-3 text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? "Đang lưu..." : "Lưu"}
           </button>

@@ -46,16 +46,16 @@ function UserManagement() {
   const [selectedUser, setSelectedUser] = useState(null);
 
   const renderRole = (user) => user.role === "guest" ? (
-    <span className="inline-flex min-w-36 flex-col items-center rounded-lg border border-blue-100 bg-blue-50 px-3 py-1.5 text-blue-700 leading-tight">
+    <span className="inline-flex min-w-36 flex-col items-center rounded-lg border border-orange-100 bg-orange-50 px-3 py-1.5 text-orange-700 leading-tight">
       <span className="text-sm font-semibold">Guest</span>
-      <span className="mt-0.5 text-[11px] font-medium text-blue-600">
+      <span className="mt-0.5 text-[11px] font-medium text-orange-600">
         {user.guestType === "expert" ? "Chuyên gia" : user.guestType === "employee" ? "Nhân viên" : "Chưa chọn loại"}
-        <span className="mx-1 text-blue-300">·</span>
+        <span className="mx-1 text-orange-300">·</span>
         {user.company || "Chưa chọn công ty"}
       </span>
     </span>
   ) : (
-    <span className="inline-flex rounded-lg bg-blue-100 px-3 py-1 text-blue-700">
+    <span className="inline-flex rounded-lg bg-orange-100 px-3 py-1 text-orange-700">
       {user.role}
     </span>
   );
@@ -261,13 +261,13 @@ function UserManagement() {
 
       return {
         text: `Nghỉ từ ${day}/${month}`,
-        className: "bg-blue-500 text-white",
+        className: "bg-orange-500 text-white",
       };
     }
 
     return {
       text: "Còn hoạt động",
-      className: "bg-blue-600 text-white",
+      className: "bg-orange-600 text-white",
     };
   };
 
@@ -276,7 +276,7 @@ function UserManagement() {
       <div className="flex gap-3">
         <button
           onClick={handleAdd}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-white hover:bg-blue-700"
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-3 text-white hover:bg-orange-700"
         >
           <FaPlus />
           Thêm User
@@ -285,7 +285,7 @@ function UserManagement() {
         <button
           onClick={() => fileRef.current.click()}
           disabled={importing}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-3 text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <FaFileExcel />
           {importing ? "Đang import..." : "Import Excel"}
@@ -294,7 +294,7 @@ function UserManagement() {
         <button
           onClick={handleDownloadTemplate}
           disabled={downloadingTemplate}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-3 text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <FaFileExcel />
           {downloadingTemplate ? "Đang tải..." : "Download Template"}
@@ -384,7 +384,7 @@ function UserManagement() {
                     <div className="flex flex-wrap justify-center gap-2">
                       <button
                         onClick={() => handleEdit(user)}
-                        className="rounded bg-blue-500 p-2 text-white hover:bg-blue-600"
+                        className="rounded bg-orange-500 p-2 text-white hover:bg-orange-600"
                       >
                         <FaEdit />
                       </button>
@@ -399,7 +399,7 @@ function UserManagement() {
                       <button
                         disabled={userActionId !== null}
                         onClick={() => handleResetPassword(user._id)}
-                        className="rounded bg-blue-500 p-2 text-white disabled:cursor-not-allowed disabled:opacity-60"
+                        className="rounded bg-orange-500 p-2 text-white disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <FaKey />
                       </button>
@@ -470,7 +470,7 @@ function UserManagement() {
               <div className="mt-5 grid grid-cols-4 gap-2">
                 <button
                   onClick={() => handleEdit(user)}
-                  className="rounded-lg bg-blue-500 py-2 text-white"
+                  className="rounded-lg bg-orange-500 py-2 text-white"
                 >
                   <FaEdit className="mx-auto" />
                 </button>
@@ -486,7 +486,7 @@ function UserManagement() {
                 <button
                   disabled={userActionId !== null}
                   onClick={() => handleResetPassword(user._id)}
-                  className="rounded-lg bg-blue-500 py-2 text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-lg bg-orange-500 py-2 text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <FaKey className="mx-auto" />
                 </button>

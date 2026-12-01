@@ -25,7 +25,7 @@ function MainSection({
 
                 </div>
 
-                <div className="self-start rounded-full bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-600">
+                <div className="self-start rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-600">
 
                     {mains.length}/5 món
 
@@ -88,13 +88,13 @@ function MainSection({
                                 rounded-2xl
                                 border-2
                                 border-dashed
-                                border-blue-300
-                                bg-blue-50
+                                border-orange-300
+                                bg-orange-50
                                 transition-all
                                 duration-300
                                 hover:-translate-y-1
-                                hover:border-blue-500
-                                hover:bg-blue-100
+                                hover:border-orange-500
+                                hover:bg-orange-100
                                 hover:shadow-lg
                                 sm:h-[185px]
                                 lg:h-[197px]
@@ -123,13 +123,13 @@ function MainSection({
 
                                     size={28}
 
-                                    className="text-blue-500"
+                                    className="text-orange-500"
 
                                 />
 
                             </div>
 
-                            <p className="mt-4 text-base font-bold text-blue-600 sm:text-lg">
+                            <p className="mt-4 text-base font-bold text-orange-600 sm:text-lg">
 
                                 Thêm món
 

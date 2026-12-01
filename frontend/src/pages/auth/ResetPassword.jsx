@@ -54,7 +54,7 @@ function ResetPassword() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-blue-50 to-blue-100 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-orange-50 to-orange-100 px-4">
       <div className="w-full max-w-md rounded-[32px] bg-white px-10 py-8 shadow-[0_20px_60px_rgba(0,0,0,0.12)]">
         <h1 className="text-center text-2xl font-bold">
           {t("resetPassword_title")}
@@ -116,7 +116,7 @@ function ResetPassword() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-2xl bg-gradient-to-r from-blue-600 to-blue-700 py-4 text-lg font-bold text-white"
+            className="w-full rounded-2xl bg-gradient-to-r from-orange-600 to-orange-700 py-4 text-lg font-bold text-white"
           >
             {loading ? t("resetPassword_updating") : t("resetPassword_submit")}
           </button>

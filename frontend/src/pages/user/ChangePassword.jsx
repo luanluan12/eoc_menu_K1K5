@@ -152,7 +152,7 @@ const { logout } = useAuth();
 
                     disabled={loading}
 
-                    className="w-full rounded-xl bg-blue-600 py-4 font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="w-full rounded-xl bg-orange-600 py-4 font-bold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
 
                 >
 

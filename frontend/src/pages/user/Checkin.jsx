@@ -116,14 +116,14 @@ function Checkin() {
   return (
     <div className="mx-auto max-w-xl p-6">
       <div className="mb-6 flex items-center gap-3">
-        <Camera className="text-blue-500" />
+        <Camera className="text-orange-500" />
 
         <h1 className="text-2xl font-bold">{t("checkin_title")}</h1>
       </div>
 
       {success ? (
         <div className="mx-auto mt-6 max-w-lg rounded-[36px] bg-white px-8 py-12 text-center shadow-2xl">
-          <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-full bg-blue-500">
+          <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-full bg-orange-500">
             <Check size={72} strokeWidth={3.5} className="text-white" />
           </div>
 
@@ -176,12 +176,12 @@ function Checkin() {
                 h-16
                 w-full
                 rounded-full
-                bg-blue-500
+                bg-orange-500
                 text-3xl
                 font-bold
                 text-white
                 transition
-                hover:bg-blue-600
+                hover:bg-orange-600
             "
           >
             {t("close")}

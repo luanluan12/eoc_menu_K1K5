@@ -30,7 +30,7 @@ function DishEditor({
 
             <div className="mb-4">
 
-                <label className="flex h-44 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-gray-300 hover:border-blue-500">
+                <label className="flex h-44 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-gray-300 hover:border-orange-500">
 
                     {
 

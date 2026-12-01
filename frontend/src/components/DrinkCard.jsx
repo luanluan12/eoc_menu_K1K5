@@ -40,8 +40,8 @@ function DrinkCard({
 
                 ${
                     checked
-                        ? "border-blue-500 shadow-lg"
-                        : "border-gray-200 hover:border-blue-300 hover:shadow-md"
+                        ? "border-orange-500 shadow-lg"
+                        : "border-gray-200 hover:border-orange-300 hover:shadow-md"
                 }
 
                 ${
@@ -58,7 +58,7 @@ function DrinkCard({
 
                 checked && (
 
-                    <div className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-blue-500 shadow sm:h-10 sm:w-10">
+                    <div className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-orange-500 shadow sm:h-10 sm:w-10">
 
                         <Check
                             size={18}
@@ -146,8 +146,8 @@ function DrinkCard({
 
                         ${
                             checked
-                                ? "bg-blue-100 text-blue-600"
-                                : "bg-gray-100 text-gray-700 hover:bg-blue-50 hover:text-blue-600"
+                                ? "bg-orange-100 text-orange-600"
+                                : "bg-gray-100 text-gray-700 hover:bg-orange-50 hover:text-orange-600"
                         }
 
                         ${

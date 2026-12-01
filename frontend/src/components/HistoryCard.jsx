@@ -23,7 +23,7 @@ function HistoryCard({ history }) {
       <div className="mb-5 flex items-center justify-between">
         <h2 className="text-xl font-bold">{history.week}</h2>
 
-        <span className="rounded-full bg-blue-100 px-4 py-1 text-sm text-blue-700">
+        <span className="rounded-full bg-orange-100 px-4 py-1 text-sm text-orange-700">
           {history.status}
         </span>
       </div>

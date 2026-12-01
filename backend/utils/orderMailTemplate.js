@@ -14,7 +14,7 @@ const orderMailTemplate = (user, menu, inviteLink, language = "vi") => {
 
 <div style="max-width:600px;margin:auto;background:#fff;padding:40px;border-radius:10px;">
 
-<h2 style="color:#2563eb;">
+<h2 style="color:#f97316;">
 ${isEn ? "Weekly menu is now available" : "Thông báo mở đặt món"}
 </h2>
 
@@ -45,7 +45,7 @@ href="${inviteLink}"
 style="
 display:inline-block;
 padding:15px 40px;
-background:#2563eb;
+background:#f97316;
 color:#fff;
 text-decoration:none;
 border-radius:8px;

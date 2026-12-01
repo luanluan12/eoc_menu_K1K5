@@ -68,9 +68,9 @@ function ReviewManagement() {
   }, [reviews]);
 
   const getColor = (rating) => {
-    if (rating >= 9) return "bg-blue-100 text-blue-700";
-    if (rating >= 7) return "bg-blue-100 text-blue-700";
-    if (rating >= 5) return "bg-blue-100 text-blue-700";
+    if (rating >= 9) return "bg-orange-100 text-orange-700";
+    if (rating >= 7) return "bg-orange-100 text-orange-700";
+    if (rating >= 5) return "bg-orange-100 text-orange-700";
 
     return "bg-red-100 text-red-700";
   };
@@ -80,8 +80,8 @@ function ReviewManagement() {
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col items-center gap-4 px-5 py-6 text-center sm:flex-row sm:px-6 sm:text-left">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-100">
-              <Star className="text-blue-600" size={28} />
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-orange-100">
+              <Star className="text-orange-600" size={28} />
             </div>
 
             <div>
@@ -112,7 +112,7 @@ function ReviewManagement() {
             <button
               onClick={loadReviews}
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 py-3 font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
             >
               {loading && <Loader2 className="animate-spin" size={18} />}
               Xem
@@ -192,7 +192,7 @@ function ReviewManagement() {
                           <button
                             type="button"
                             onClick={() => setSelectedImage(item.image)}
-                            className="font-semibold text-blue-600 underline hover:text-blue-800"
+                            className="font-semibold text-orange-600 underline hover:text-orange-800"
                           >
                             Ảnh
                           </button>
@@ -226,7 +226,7 @@ function ReviewManagement() {
                     </p>
                   </div>
 
-                  <span className="shrink-0 rounded-full bg-blue-100 px-3 py-1 text-xs text-blue-700">
+                  <span className="shrink-0 rounded-full bg-orange-100 px-3 py-1 text-xs text-orange-700">
                     Bếp {item.kitchen}
                   </span>
                 </div>
@@ -266,7 +266,7 @@ function ReviewManagement() {
                       <button
                         type="button"
                         onClick={() => setSelectedImage(item.image)}
-                        className="font-semibold text-blue-600 underline"
+                        className="font-semibold text-orange-600 underline"
                       >
                         Ảnh
                       </button>
@@ -306,7 +306,7 @@ function ReviewManagement() {
 function Card({ icon, title, value }) {
   return (
     <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="mb-3 text-blue-600">{icon}</div>
+      <div className="mb-3 text-orange-600">{icon}</div>
       <div className="text-sm text-slate-500">{title}</div>
       <div className="mt-2 text-2xl font-bold sm:text-3xl">{value}</div>
     </div>

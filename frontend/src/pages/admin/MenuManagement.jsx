@@ -288,7 +288,7 @@ const confirmPublish = async () => {
                 <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                     <button
                         onClick={() => navigate("/admin/menu/create")}
-                        className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white shadow transition hover:bg-blue-700"
+                        className="flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 py-3 font-semibold text-white shadow transition hover:bg-orange-700"
                     >
                         <span className="text-lg">+</span>
                         <span>Tạo Menu Tuần</span>
@@ -402,7 +402,7 @@ const confirmPublish = async () => {
 
                                                     ?
 
-                                                    <span className="rounded bg-blue-100 px-3 py-1 text-blue-700">
+                                                    <span className="rounded bg-orange-100 px-3 py-1 text-orange-700">
 
                                                         Đã Gửi
 
@@ -410,7 +410,7 @@ const confirmPublish = async () => {
 
                                                     :
 
-                                                    <span className="rounded bg-blue-100 px-3 py-1 text-blue-700">
+                                                    <span className="rounded bg-orange-100 px-3 py-1 text-orange-700">
 
                                                         Chưa Gửi
 
@@ -457,7 +457,7 @@ const confirmPublish = async () => {
 
                                                 <button
                                                     onClick={() => handleEdit(menu)}
-                                                    className="rounded bg-blue-500 p-2 text-white hover:bg-blue-600"
+                                                    className="rounded bg-orange-500 p-2 text-white hover:bg-orange-600"
                                                 >
                                                     <FaEdit />
                                                 </button>
@@ -478,7 +478,7 @@ const confirmPublish = async () => {
                                                     onClick={() => handlePublish(menu)}
                                                     className={`rounded p-2 text-white ${menu.status === "published"
                                                         ? "bg-gray-400 cursor-not-allowed"
-                                                        : "bg-blue-500 hover:bg-blue-600"
+                                                        : "bg-orange-500 hover:bg-orange-600"
                                                         }`}
                                                 >
                                                     <FaPaperPlane />
@@ -550,7 +550,7 @@ const confirmPublish = async () => {
 
                                 ?
 
-                                <span className="rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-700">
+                                <span className="rounded-full bg-orange-100 px-3 py-1 text-sm text-orange-700">
 
                                     Đã gửi
 
@@ -558,7 +558,7 @@ const confirmPublish = async () => {
 
                                 :
 
-                                <span className="rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-700">
+                                <span className="rounded-full bg-orange-100 px-3 py-1 text-sm text-orange-700">
 
                                     Chưa Gửi
 
@@ -614,7 +614,7 @@ const confirmPublish = async () => {
 
                         <button
                             onClick={() => handleEdit(menu)}
-                            className="flex-1 rounded-lg bg-blue-500 py-2 text-white"
+                            className="flex-1 rounded-lg bg-orange-500 py-2 text-white"
                         >
 
                             <FaEdit className="mx-auto" />
@@ -643,7 +643,7 @@ const confirmPublish = async () => {
                             className={`flex-1 rounded-lg py-2 text-white ${
                                 menu.status === "published"
                                     ? "bg-gray-400"
-                                    : "bg-blue-500"
+                                    : "bg-orange-500"
                             }`}
 
                         >
@@ -689,7 +689,7 @@ const confirmPublish = async () => {
                 <button
                     disabled={publishing}
                     onClick={confirmPublish}
-                    className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-white hover:bg-blue-700 disabled:opacity-70"
+                    className="flex items-center gap-2 rounded-lg bg-orange-600 px-5 py-2 text-white hover:bg-orange-700 disabled:opacity-70"
                 >
                     {publishing ? (
                         <>

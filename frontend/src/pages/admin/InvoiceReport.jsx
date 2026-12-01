@@ -126,7 +126,7 @@ function InvoiceReport() {
             <button
               onClick={loadReport}
               disabled={loading}
-              className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700"
+              className="w-full rounded-xl bg-orange-600 py-3 font-semibold text-white hover:bg-orange-700"
             >
               {loading ? "Đang tải..." : "Xem báo cáo"}
             </button>
@@ -135,7 +135,7 @@ function InvoiceReport() {
           <div className="flex items-end">
             <button
               onClick={handleExport}
-              className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700"
+              className="w-full rounded-xl bg-orange-600 py-3 font-semibold text-white hover:bg-orange-700"
             >
               Xuất Excel
             </button>
@@ -147,7 +147,7 @@ function InvoiceReport() {
       <div className="hidden overflow-hidden rounded-2xl bg-white shadow lg:block">
         <div className="max-h-[65vh] overflow-auto">
           <table className="min-w-full">
-            <thead className="sticky top-0 z-10 bg-blue-500 text-white shadow-sm">
+            <thead className="sticky top-0 z-10 bg-orange-500 text-white shadow-sm">
               <tr>
                 <th className="px-4 py-3 text-center">Ngày</th>
 
@@ -180,7 +180,7 @@ function InvoiceReport() {
                 </tr>
               ) : (
                 rows.map((item, index) => (
-                  <tr key={index} className="border-b hover:bg-blue-50">
+                  <tr key={index} className="border-b hover:bg-orange-50">
                     <td className="px-4 py-3 text-center">{item.date}</td>
 
                     <td className="px-4 py-3 text-center">{item.employeeId}</td>
@@ -194,7 +194,7 @@ function InvoiceReport() {
                     <td className="px-4 py-3 text-center">{item.guestType === "expert" ? "Chuyên gia" : "Nhân viên"}</td>
 
                     <td className="px-4 py-3 text-center">
-                      <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-medium text-blue-700">
+                      <span className="rounded-full bg-orange-100 px-3 py-1 text-sm font-medium text-orange-700">
                         {item.company}
                       </span>
                     </td>
@@ -225,7 +225,7 @@ function InvoiceReport() {
               <div className="mb-3 flex items-center justify-between">
                 <div className="text-lg font-bold">{item.name}</div>
 
-                <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
+                <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700">
                   {item.date}
                 </span>
               </div>
@@ -284,7 +284,7 @@ function InvoiceReport() {
             Object.entries(summary).map(([company, total]) => (
               <div
                 key={company}
-                className="rounded-2xl border border-blue-100 bg-blue-50 p-5"
+                className="rounded-2xl border border-orange-100 bg-orange-50 p-5"
               >
                 <div className="text-sm font-medium text-gray-500">Công ty</div>
 
@@ -295,7 +295,7 @@ function InvoiceReport() {
                 <div className="mt-5 flex items-end justify-between">
                   <span className="text-sm text-gray-500">Tổng suất ăn</span>
 
-                  <span className="text-3xl font-bold text-blue-600">
+                  <span className="text-3xl font-bold text-orange-600">
                     {total}
                   </span>
                 </div>
@@ -305,7 +305,7 @@ function InvoiceReport() {
         </div>
 
         {Object.keys(summary).length > 0 && (
-          <div className="mt-5 flex items-center justify-between rounded-2xl bg-blue-600 px-5 py-4 text-white">
+          <div className="mt-5 flex items-center justify-between rounded-2xl bg-orange-600 px-5 py-4 text-white">
             <span className="text-base font-bold sm:text-lg">
               Tổng cộng các công ty
             </span>
@@ -350,9 +350,9 @@ function InvoiceReport() {
           {[["breakfast", "Buổi sáng"], ["lunch", "Buổi trưa"], ["dinner", "Buổi chiều"]]
             .filter(([period]) => Object.hasOwn(summaryByPeriod, period))
             .map(([period, label]) => (
-              <div key={period} className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+              <div key={period} className="rounded-xl border border-orange-100 bg-orange-50 p-4">
                 <p className="font-semibold text-slate-700">{label}</p>
-                <strong className="mt-2 block text-2xl text-blue-600">{summaryByPeriod[period] || 0}</strong>
+                <strong className="mt-2 block text-2xl text-orange-600">{summaryByPeriod[period] || 0}</strong>
                 <span className="text-sm text-slate-500">suất</span>
               </div>
             ))}

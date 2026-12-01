@@ -125,7 +125,7 @@ function OrderDetailModal({
         <div className="mt-6 flex justify-center sm:justify-end">
           <button
             onClick={onClose}
-            className="w-full rounded-xl bg-blue-600 px-8 py-3 font-bold text-white hover:bg-blue-700 sm:w-auto"
+            className="w-full rounded-xl bg-orange-600 px-8 py-3 font-bold text-white hover:bg-orange-700 sm:w-auto"
           >
             Đóng
           </button>

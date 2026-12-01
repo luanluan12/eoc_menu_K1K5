@@ -96,8 +96,8 @@ function Sidebar({ onClose }) {
 
                                             ${
                                               isActive
-                                                ? "bg-blue-500 text-white shadow"
-                                                : "text-[#9197B3] hover:bg-blue-50"
+                                                ? "bg-orange-500 text-white shadow"
+                                                : "text-[#9197B3] hover:bg-orange-50"
                                             }`}
                   >
                     <div className="flex w-7 justify-center">
@@ -129,7 +129,7 @@ function Sidebar({ onClose }) {
 
       <div className="shrink-0 border-t border-[#ECECF3] bg-white p-4 lg:p-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-600">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-orange-100 text-lg font-bold text-orange-600">
             {user?.name?.charAt(0).toUpperCase() || "A"}
           </div>
 

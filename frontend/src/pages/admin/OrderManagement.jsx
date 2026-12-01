@@ -289,7 +289,7 @@ function OrderManagement() {
               <>
                 <button
                   onClick={() => setOpenManualOrder(true)}
-                  className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700"
+                  className="rounded-xl bg-orange-600 px-5 py-3 font-semibold text-white transition hover:bg-orange-700"
                 >
                   + Đặt hộ
                 </button>
@@ -304,7 +304,7 @@ function OrderManagement() {
 
             <button
               onClick={() => setOpenScanner(true)}
-              className="rounded-xl bg-blue-500 px-5 py-3 font-semibold text-white transition hover:bg-blue-600"
+              className="rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white transition hover:bg-orange-600"
             >
               QR Check-in
             </button>
@@ -327,44 +327,44 @@ function OrderManagement() {
           <p className="mt-2 text-3xl font-bold">{orders.length}</p>
         </div>
 
-        <div className="rounded-xl border bg-blue-50 p-5 shadow">
-          <p className="text-sm font-semibold text-blue-700">Buổi sáng · Chuyên gia</p>
+        <div className="rounded-xl border bg-orange-50 p-5 shadow">
+          <p className="text-sm font-semibold text-orange-700">Buổi sáng · Chuyên gia</p>
           <div className="mt-3 grid grid-cols-2 gap-3">
-            <div><p className="whitespace-nowrap text-xs text-blue-600">Tổng buổi sáng</p><p className="mt-1 text-2xl font-bold text-blue-700">{breakfastOrders.length}</p></div>
-            <div><p className="whitespace-nowrap text-xs text-blue-600">Đã nhận</p><p className="mt-1 text-2xl font-bold text-blue-700">{receivedBreakfastCount}</p></div>
+            <div><p className="whitespace-nowrap text-xs text-orange-600">Tổng buổi sáng</p><p className="mt-1 text-2xl font-bold text-orange-700">{breakfastOrders.length}</p></div>
+            <div><p className="whitespace-nowrap text-xs text-orange-600">Đã nhận</p><p className="mt-1 text-2xl font-bold text-orange-700">{receivedBreakfastCount}</p></div>
           </div>
         </div>
 
-        <div className="rounded-xl border bg-blue-50 p-5 shadow">
-          <p className="text-sm font-semibold text-blue-700">Buổi trưa</p>
+        <div className="rounded-xl border bg-orange-50 p-5 shadow">
+          <p className="text-sm font-semibold text-orange-700">Buổi trưa</p>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div className="min-w-0">
-              <p className="whitespace-nowrap text-xs text-blue-600">Tổng buổi trưa</p>
-              <p className="mt-1 text-2xl font-bold text-blue-700">
+              <p className="whitespace-nowrap text-xs text-orange-600">Tổng buổi trưa</p>
+              <p className="mt-1 text-2xl font-bold text-orange-700">
                 {lunchOrders.length}
               </p>
             </div>
             <div className="min-w-0">
-              <p className="whitespace-nowrap text-xs text-blue-600">Đã nhận</p>
-              <p className="mt-1 text-2xl font-bold text-blue-700">
+              <p className="whitespace-nowrap text-xs text-orange-600">Đã nhận</p>
+              <p className="mt-1 text-2xl font-bold text-orange-700">
                 {receivedLunchCount}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border bg-blue-50 p-5 shadow">
-          <p className="text-sm font-semibold text-blue-700">Buổi chiều</p>
+        <div className="rounded-xl border bg-orange-50 p-5 shadow">
+          <p className="text-sm font-semibold text-orange-700">Buổi chiều</p>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div className="min-w-0">
-              <p className="whitespace-nowrap text-xs text-blue-600">Tổng buổi chiều</p>
-              <p className="mt-1 text-2xl font-bold text-blue-700">
+              <p className="whitespace-nowrap text-xs text-orange-600">Tổng buổi chiều</p>
+              <p className="mt-1 text-2xl font-bold text-orange-700">
                 {dinnerOrders.length}
               </p>
             </div>
             <div className="min-w-0">
-              <p className="whitespace-nowrap text-xs text-blue-600">Đã nhận</p>
-              <p className="mt-1 text-2xl font-bold text-blue-700">
+              <p className="whitespace-nowrap text-xs text-orange-600">Đã nhận</p>
+              <p className="mt-1 text-2xl font-bold text-orange-700">
                 {receivedDinnerCount}
               </p>
             </div>
@@ -429,8 +429,8 @@ function OrderManagement() {
                 const periodOrders = getOrdersForPeriod(period.id);
                 return (
                   <Fragment key={period.id}>
-                    <tr className="border-t bg-blue-50">
-                      <td colSpan={8} className="px-4 py-3 font-bold text-blue-800">
+                    <tr className="border-t bg-orange-50">
+                      <td colSpan={8} className="px-4 py-3 font-bold text-orange-800">
                         {period.label} <span className="font-medium">({periodOrders.length} đơn)</span>
                       </td>
                     </tr>
@@ -461,7 +461,7 @@ function OrderManagement() {
                               )
                             : ""
                         }
-                        className={`rounded-full px-3 py-1 text-sm font-semibold ${received ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700"}`}
+                        className={`rounded-full px-3 py-1 text-sm font-semibold ${received ? "bg-orange-100 text-orange-700" : "bg-red-100 text-red-700"}`}
                       >
                         {received ? "Đã nhận" : "Chưa nhận"}
                       </span>
@@ -469,7 +469,7 @@ function OrderManagement() {
 
                     <td className="p-4 text-center">
                       {received ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-blue-100 px-3 py-2 text-sm font-semibold text-blue-700">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-orange-100 px-3 py-2 text-sm font-semibold text-orange-700">
                           <Check size={16} />
                           Đã nhận
                         </span>
@@ -477,7 +477,7 @@ function OrderManagement() {
                         <button
                           disabled={processingCheckinId !== null}
                           onClick={() => handleManualCheckin(order)}
-                          className="rounded-lg bg-blue-500 px-4 py-2 text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="rounded-lg bg-orange-500 px-4 py-2 text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {processingCheckinId === order._id ? "Đang xử lý..." : "Check-in"}
                         </button>
@@ -488,7 +488,7 @@ function OrderManagement() {
                       <div className="flex justify-center gap-2">
                         <button
                           onClick={() => setSelectedOrder(order)}
-                          className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
+                          className="rounded-lg bg-orange-600 px-4 py-2 text-white hover:bg-orange-700"
                         >
                           Xem
                         </button>
@@ -496,7 +496,7 @@ function OrderManagement() {
                           <button
                             onClick={() => openOrderEditor(order)}
                             disabled={loadingEditOrder}
-                            className="rounded-lg bg-blue-500 px-4 py-2 text-white hover:bg-blue-600"
+                            className="rounded-lg bg-orange-500 px-4 py-2 text-white hover:bg-orange-600"
                           >
                             Sửa
                           </button>
@@ -537,7 +537,7 @@ function OrderManagement() {
             const periodOrders = getOrdersForPeriod(period.id);
             return (
               <section key={period.id} className="space-y-3">
-                <h2 className="rounded-xl bg-blue-50 px-4 py-3 font-bold text-blue-800">
+                <h2 className="rounded-xl bg-orange-50 px-4 py-3 font-bold text-orange-800">
                   {period.label} ({periodOrders.length} đơn)
                 </h2>
                 {periodOrders.length === 0 ? (
@@ -559,7 +559,7 @@ function OrderManagement() {
                     <p className="text-sm text-gray-500">{order.user?.email}</p>
                   </div>
 
-                  <span className="rounded-full bg-blue-100 px-3 py-1 text-xs text-blue-700">
+                  <span className="rounded-full bg-orange-100 px-3 py-1 text-xs text-orange-700">
                     Bếp {order.user?.kitchen}
                   </span>
                 </div>
@@ -600,7 +600,7 @@ function OrderManagement() {
                   <button
                     disabled={processingCheckinId !== null}
                     onClick={() => handleManualCheckin(order)}
-                    className="mt-4 w-full rounded-lg bg-blue-500 py-2 font-semibold text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="mt-4 w-full rounded-lg bg-orange-500 py-2 font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {processingCheckinId === order._id ? "Đang xử lý..." : "Check-in"}
                   </button>
@@ -608,7 +608,7 @@ function OrderManagement() {
 
                 <button
                   onClick={() => setSelectedOrder(order)}
-                  className="mt-5 w-full rounded-lg bg-blue-600 py-2 text-white"
+                  className="mt-5 w-full rounded-lg bg-orange-600 py-2 text-white"
                 >
                   Xem chi tiết
                 </button>
@@ -616,7 +616,7 @@ function OrderManagement() {
                   <button
                     onClick={() => openOrderEditor(order)}
                     disabled={loadingEditOrder}
-                    className="mt-2 w-full rounded-lg bg-blue-500 py-2 font-semibold text-white hover:bg-blue-600"
+                    className="mt-2 w-full rounded-lg bg-orange-500 py-2 font-semibold text-white hover:bg-orange-600"
                   >
                     Sửa order
                   </button>
@@ -701,7 +701,7 @@ function OrderManagement() {
                     <button
                       type="button"
                       onClick={() => setWeekSummaryKeyword(weekSummaryKeyword.trim())}
-                      className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700"
+                      className="rounded-lg bg-orange-600 px-4 py-2 font-semibold text-white hover:bg-orange-700"
                     >
                       Tìm kiếm
                     </button>
@@ -729,7 +729,7 @@ function OrderManagement() {
                                 <button
                                   onClick={() => openOrderEditor(order)}
                                   disabled={loadingEditOrder}
-                                  className="rounded-lg bg-blue-500 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-600"
+                                  className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-600"
                                 >
                                   Sửa order
                                 </button>

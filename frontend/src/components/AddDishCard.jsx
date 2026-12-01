@@ -25,13 +25,13 @@ function AddDishCard({
                     rounded-[22px]
                     border-2
                     border-dashed
-                    border-blue-300
-                    bg-blue-50
+                    border-orange-300
+                    bg-orange-50
                     transition-all
                     duration-300
                     hover:-translate-y-1
-                    hover:border-blue-500
-                    hover:bg-blue-100
+                    hover:border-orange-500
+                    hover:bg-orange-100
                     hover:shadow-md
                 "
             >
@@ -39,11 +39,11 @@ function AddDishCard({
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm">
                     <Plus
                         size={24}
-                        className="text-blue-500 transition group-hover:scale-110"
+                        className="text-orange-500 transition group-hover:scale-110"
                     />
                 </div>
 
-                <span className="mt-3 text-sm font-semibold text-blue-600">
+                <span className="mt-3 text-sm font-semibold text-orange-600">
                     Thêm món
                 </span>
 

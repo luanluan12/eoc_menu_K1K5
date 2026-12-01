@@ -121,7 +121,7 @@ function History() {
 
         {quantity && (
           <div className="mt-3 flex justify-center">
-            <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-bold text-blue-600">
+            <span className="rounded-full bg-orange-100 px-3 py-1 text-sm font-bold text-orange-600">
               x{quantity}
             </span>
           </div>
@@ -137,7 +137,7 @@ function History() {
       <div className="mb-10 flex items-center gap-4">
         <button
           onClick={() => navigate(-1)}
-          className="flex h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm transition hover:bg-blue-50"
+          className="flex h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm transition hover:bg-orange-50"
         >
           <ArrowLeft size={22} />
         </button>
@@ -151,7 +151,7 @@ function History() {
         </div>
       ) : orders.length === 0 ? (
         <div className="rounded-3xl bg-white py-20 text-center shadow">
-          <ClipboardList size={60} className="mx-auto text-blue-300" />
+          <ClipboardList size={60} className="mx-auto text-orange-300" />
 
           <h2 className="mt-5 text-2xl font-bold text-slate-700">
             {t("no_order")}
@@ -179,7 +179,7 @@ function History() {
                   <span
                     className={`rounded-full px-5 py-2 font-semibold ${
                       order.status === "ordered"
-                        ? "bg-blue-100 text-blue-700"
+                        ? "bg-orange-100 text-orange-700"
                         : "bg-red-100 text-red-700"
                     }`}
                   >
@@ -189,7 +189,7 @@ function History() {
                   {order.status === "ordered" && (
                     <button
                       onClick={() => navigate(`/order/edit/${order._id}`)}
-                      className="rounded-xl bg-blue-500 px-5 py-2 font-semibold text-white transition hover:bg-blue-600"
+                      className="rounded-xl bg-orange-500 px-5 py-2 font-semibold text-white transition hover:bg-orange-600"
                     >
                       {t("edit")}
                     </button>
@@ -203,7 +203,7 @@ function History() {
                 {order.days.map((day) => (
                   <div
                     key={day._id || day.date}
-                    className="rounded-[24px] bg-blue-50 p-6"
+                    className="rounded-[24px] bg-orange-50 p-6"
                   >
                     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <h3 className="text-xl font-bold text-slate-800">
@@ -212,7 +212,7 @@ function History() {
 
                       <div className="flex flex-wrap items-center gap-2">
                         {day.received && (
-                          <span className="rounded-full bg-blue-100 px-4 py-2 text-sm font-bold text-blue-700">
+                          <span className="rounded-full bg-orange-100 px-4 py-2 text-sm font-bold text-orange-700">
                             {t("received")}
                           </span>
                         )}
@@ -220,14 +220,14 @@ function History() {
                         {day.received && !day.review && (
                           <button
                             onClick={() => handleReview(order._id, day)}
-                            className="rounded-xl bg-blue-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-600"
+                            className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
                           >
                             {t("review")}
                           </button>
                         )}
 
                         {day.review && (
-                          <span className="rounded-full bg-blue-100 px-4 py-2 text-sm font-bold text-blue-700">
+                          <span className="rounded-full bg-orange-100 px-4 py-2 text-sm font-bold text-orange-700">
                             {day.review.rating}/10
                           </span>
                         )}
@@ -255,13 +255,13 @@ function History() {
                     {day.review && (
                       <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm">
                         <div className="flex items-center gap-2 font-bold text-slate-800">
-                          <Star size={18} className="text-blue-500" />
+                          <Star size={18} className="text-orange-500" />
 
                           {t("your_review")}
                         </div>
 
                         <div className="mt-3">
-                          <span className="rounded-full bg-blue-100 px-4 py-2 font-bold text-blue-600">
+                          <span className="rounded-full bg-orange-100 px-4 py-2 font-bold text-orange-600">
                             {day.review.rating}/10
                           </span>
                         </div>
@@ -315,8 +315,8 @@ function History() {
 
                                     ${
                                       rating === score
-                                        ? "bg-blue-500 text-white"
-                                        : "hover:bg-blue-50"
+                                        ? "bg-orange-500 text-white"
+                                        : "hover:bg-orange-50"
                                     }`}
                   >
                     {score}
@@ -329,7 +329,7 @@ function History() {
                 onChange={(e) => setComment(e.target.value)}
                 rows={4}
                 placeholder={t("review_placeholder")}
-                className="mt-5 w-full rounded-xl border border-gray-300 p-3 outline-none focus:border-blue-500"
+                className="mt-5 w-full rounded-xl border border-gray-300 p-3 outline-none focus:border-orange-500"
               />
 
               <label className="mt-4 block text-sm font-semibold text-slate-700">
@@ -364,7 +364,7 @@ function History() {
               <button
                 onClick={saveReview}
                 disabled={reviewSubmitting}
-                className="mt-5 w-full rounded-xl bg-blue-500 py-3 font-bold text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-5 w-full rounded-xl bg-orange-500 py-3 font-bold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {reviewSubmitting ? "Đang gửi..." : t("submit_review")}
               </button>

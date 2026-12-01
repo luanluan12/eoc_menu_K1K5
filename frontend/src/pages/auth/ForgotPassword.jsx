@@ -58,20 +58,20 @@ export default function ForgotPassword() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg"
+            className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-lg"
           >
             {loading ? t("forgotPassword_sending") : t("forgotPassword_send")}
           </button>
         </form>
 
         {message && (
-          <div className="mt-4 text-center text-sm text-blue-600">
+          <div className="mt-4 text-center text-sm text-orange-600">
             {message}
           </div>
         )}
 
         <div className="mt-6 text-center">
-          <Link to="/" className="text-blue-600 hover:underline">
+          <Link to="/" className="text-orange-600 hover:underline">
             {t("forgotPassword_backToLogin")}
           </Link>
         </div>

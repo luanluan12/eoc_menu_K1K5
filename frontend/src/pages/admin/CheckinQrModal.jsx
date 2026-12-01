@@ -103,7 +103,7 @@ function CheckinQrModal({ open, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6">
       <div className="flex h-[calc(100vh-1.5rem)] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:h-[calc(100vh-3rem)]">
-        <div className="flex shrink-0 items-center justify-between border-b bg-gradient-to-r from-blue-500 to-blue-600 px-5 py-4 text-white sm:px-8 sm:py-5">
+        <div className="flex shrink-0 items-center justify-between border-b bg-gradient-to-r from-orange-500 to-orange-600 px-5 py-4 text-white sm:px-8 sm:py-5">
           <div className="flex items-center gap-3">
             <div className="rounded-xl bg-white/20 p-2">
               <QrCode className="h-7 w-7 sm:h-8 sm:w-8" />
@@ -113,7 +113,7 @@ function CheckinQrModal({ open, onClose }) {
               <h2 className="text-xl font-extrabold sm:text-2xl">
                 QR nhận suất ăn
               </h2>
-              <p className="text-sm text-blue-100">
+              <p className="text-sm text-orange-100">
                 Đưa màn hình này để nhân viên quét mã
               </p>
             </div>
@@ -136,7 +136,7 @@ function CheckinQrModal({ open, onClose }) {
           ) : (
             qr && (
               <div className="grid h-full gap-6 lg:grid-cols-[minmax(280px,0.58fr)_minmax(600px,1.42fr)]">
-                <section className="flex min-h-0 flex-col items-center justify-center rounded-3xl border border-blue-100 bg-white p-5 shadow-sm sm:p-8">
+                <section className="flex min-h-0 flex-col items-center justify-center rounded-3xl border border-orange-100 bg-white p-5 shadow-sm sm:p-8">
                   <div className="mb-5 text-center">
                     <p className="text-lg font-bold text-slate-800 sm:text-2xl">
                       Quét mã để nhận món
@@ -149,7 +149,7 @@ function CheckinQrModal({ open, onClose }) {
                   <img
                     src={qr.qrImage}
                     alt="QR Check-in"
-                    className="aspect-square w-full max-w-[min(42vw,20rem)] rounded-3xl border-4 border-blue-200 bg-white p-3 shadow-lg"
+                    className="aspect-square w-full max-w-[min(42vw,20rem)] rounded-3xl border-4 border-orange-200 bg-white p-3 shadow-lg"
                   />
 
                   <div className="mt-6 grid w-full max-w-xl grid-cols-2 gap-3">
@@ -162,11 +162,11 @@ function CheckinQrModal({ open, onClose }) {
                       </div>
                     </div>
 
-                    <div className="rounded-2xl bg-blue-100 px-4 py-3 text-center sm:py-4">
-                      <div className="text-xs font-bold uppercase tracking-wider text-blue-700 sm:text-sm">
+                    <div className="rounded-2xl bg-orange-100 px-4 py-3 text-center sm:py-4">
+                      <div className="text-xs font-bold uppercase tracking-wider text-orange-700 sm:text-sm">
                         Bếp
                       </div>
-                      <div className="mt-1 text-2xl font-extrabold text-blue-600 sm:text-3xl">
+                      <div className="mt-1 text-2xl font-extrabold text-orange-600 sm:text-3xl">
                         {qr.kitchen}
                       </div>
                     </div>
@@ -180,7 +180,7 @@ function CheckinQrModal({ open, onClose }) {
                         Đã nhận hôm nay
                       </h3>
 
-                      <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-bold text-blue-700">
+                      <span className="rounded-full bg-orange-100 px-3 py-1 text-sm font-bold text-orange-700">
                         {checkins.length} lượt
                       </span>
                     </div>
@@ -201,7 +201,7 @@ function CheckinQrModal({ open, onClose }) {
                           key={item.orderId || index}
                           className={`rounded-2xl border p-4 transition-all sm:p-5 ${
                             item.isNew
-                              ? "border-blue-500 bg-blue-50 ring-2 ring-blue-200"
+                              ? "border-orange-500 bg-orange-50 ring-2 ring-orange-200"
                               : "border-slate-200 bg-white"
                           }`}
                         >
@@ -211,7 +211,7 @@ function CheckinQrModal({ open, onClose }) {
                                 {item.mealPeriod === "breakfast" ? "Buổi sáng" : item.mealPeriod === "lunch" ? "Buổi trưa" : "Buổi chiều"}
                               </div>
                               {item.isNew && (
-                                <div className="mb-2 inline-flex animate-pulse items-center gap-2 rounded-full bg-blue-600 px-3 py-1 text-xs font-extrabold text-white">
+                                <div className="mb-2 inline-flex animate-pulse items-center gap-2 rounded-full bg-orange-600 px-3 py-1 text-xs font-extrabold text-white">
                                   <span className="h-2 w-2 rounded-full bg-white" />
                                   VỪA NHẬN
                                 </div>
@@ -225,7 +225,7 @@ function CheckinQrModal({ open, onClose }) {
                               </p>
                             </div>
 
-                            <span className="shrink-0 text-sm font-bold text-blue-600">
+                            <span className="shrink-0 text-sm font-bold text-orange-600">
                               {new Date(item.receivedAt).toLocaleTimeString(
                                 "vi-VN",
                                 {

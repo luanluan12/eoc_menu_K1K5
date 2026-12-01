@@ -127,11 +127,11 @@ const preview =
     rounded-2xl
     border-2
     border-dashed
-    border-blue-300
-    bg-blue-50
+    border-orange-300
+    bg-orange-50
     transition
-    hover:border-blue-500
-    hover:bg-blue-100
+    hover:border-orange-500
+    hover:bg-orange-100
 "
                 >
                     {preview ? (
@@ -147,7 +147,7 @@ const preview =
 
                                 <ImagePlus
                                     size={30}
-                                    className="text-blue-500"
+                                    className="text-orange-500"
                                 />
 
                             </div>
@@ -183,7 +183,7 @@ const preview =
     value={name}
     onChange={(e) => setName(e.target.value)}
     placeholder="Ví dụ: Cơm gà..."
-    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-[15px] outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-[15px] outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
 />
 
                     <div className="mt-4">
@@ -212,9 +212,9 @@ const preview =
             text-[15px]
             outline-none
             transition
-            focus:border-blue-500
+            focus:border-orange-500
             focus:ring-2
-            focus:ring-blue-100
+            focus:ring-orange-100
         "
 
     />
@@ -242,9 +242,9 @@ const preview =
             text-[15px]
             outline-none
             transition
-            focus:border-blue-500
+            focus:border-orange-500
             focus:ring-2
-            focus:ring-blue-100
+            focus:ring-orange-100
         "
     />
 
@@ -256,7 +256,7 @@ const preview =
 
     (mode === "main-add" || mode === "main-edit")  && (
 
-        <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3">
+        <div className="mt-4 rounded-xl border border-orange-200 bg-orange-50 p-3">
 
             <label className="flex cursor-pointer items-center gap-3">
 
@@ -272,11 +272,11 @@ const preview =
 
                     }
 
-                    className="h-5 w-5 accent-blue-600"
+                    className="h-5 w-5 accent-orange-600"
 
                 />
 
-                <span className="font-medium text-blue-700">
+                <span className="font-medium text-orange-700">
 
                     🌱 Món chay
 
@@ -345,13 +345,13 @@ const preview =
                             className="
                                 h-10
                                 rounded-xl
-                                bg-blue-500
+                                bg-orange-500
                                 px-6
                                 text-sm
                                 font-semibold
                                 text-white
                                 transition
-                                hover:bg-blue-600
+                                hover:bg-orange-600
                             "
                         >
                             {dish ? "Lưu" : "Thêm"}

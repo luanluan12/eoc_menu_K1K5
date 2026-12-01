@@ -41,7 +41,7 @@ function Header() {
       <div>
         <h1 className="text-3xl font-bold text-gray-800">
           Hello,
-          <span className="ml-2 text-blue-600">{user?.name || "Admin"}</span>
+          <span className="ml-2 text-orange-600">{user?.name || "Admin"}</span>
           👋
         </h1>
       </div>
@@ -51,7 +51,7 @@ function Header() {
       <div ref={ref} className="relative">
         <button
           onClick={() => setOpen(!open)}
-          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white shadow-sm transition hover:bg-blue-50"
+          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white shadow-sm transition hover:bg-orange-50"
         >
           <FaCog className="text-gray-600" />
         </button>

@@ -585,7 +585,7 @@ function WeekMenuEditor({
                 type="button"
                 onClick={() => setHistoryOpen((open) => !open)}
                 disabled={historyLoading || historyMenus.length === 0}
-                className="flex w-full items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 font-semibold text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                className="flex w-full items-center justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 font-semibold text-orange-700 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
                 <span>{historyLoading ? "Đang tải menu cũ..." : "Menu của các tuần trước"}</span>
                 <span aria-hidden="true">⌄</span>
@@ -600,7 +600,7 @@ function WeekMenuEditor({
                       key={menu._id}
                       type="button"
                       onClick={() => importMenu(menu)}
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-left hover:bg-blue-50"
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-left hover:bg-orange-50"
                     >
                       <span className="font-semibold">Tuần {menu.week}</span>
                       <span className="text-sm text-gray-500">
@@ -620,7 +620,7 @@ function WeekMenuEditor({
         )}
 
         {importedWeek && (
-          <p className="mt-3 text-sm text-blue-700">
+          <p className="mt-3 text-sm text-orange-700">
             Đã lấy món từ tuần {importedWeek}. Ngày và thời gian gửi vẫn thuộc tuần {week}.
           </p>
         )}
@@ -649,7 +649,7 @@ function WeekMenuEditor({
 
                                             ${
                                               currentDay === index
-                                                ? "bg-blue-600 text-white"
+                                                ? "bg-orange-600 text-white"
                                                 : "bg-gray-100"
                                             }`}
                   >
@@ -683,7 +683,7 @@ function WeekMenuEditor({
         ${
           loading
             ? "cursor-not-allowed bg-gray-400"
-            : "bg-blue-600 hover:bg-blue-700"
+            : "bg-orange-600 hover:bg-orange-700"
         }`}
           >
             {loading ? "Đang tạo menu..." : "💾 Lưu Menu Tuần"}

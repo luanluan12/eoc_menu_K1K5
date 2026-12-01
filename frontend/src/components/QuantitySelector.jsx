@@ -88,7 +88,7 @@ function QuantitySelector({
 
                         :
 
-                        "bg-white hover:bg-blue-100"
+                        "bg-white hover:bg-orange-100"
 
                     }`}
 
