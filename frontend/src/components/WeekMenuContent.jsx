@@ -407,6 +407,9 @@ function WeekMenuContent({
       setLoading(true);
 
       const success = await onSubmit(orders);
+      // Clear the blocking overlay before showing the success dialog. Keeping
+      // it open until the dialog is dismissed hides that dialog underneath it.
+      setLoading(false);
 
       if (!success) return;
 
