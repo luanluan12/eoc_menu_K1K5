@@ -997,7 +997,7 @@ exports.getOrderById = async (req, res) => {
       .populate(
         "menu",
 
-        "week year status days deadline openTime",
+        "week year status days deadline openTime guestType mealStructure",
       );
 
     if (!order) {
