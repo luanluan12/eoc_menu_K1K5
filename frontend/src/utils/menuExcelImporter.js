@@ -112,6 +112,16 @@ const addDish = (meals, period, optionId, value, bilingual = false) => {
   meals[period][optionId].push(dish);
 };
 
+const addEmployeeVegetarianDishes = (meals, period, value) => {
+  const dish = parseDish(value);
+  if (!dish) return;
+
+  const names = dish.name.split(/\s+\+\s+/).map((name) => name.trim()).filter(Boolean);
+  meals[period] ||= {};
+  meals[period].vegetarian ||= [];
+  names.forEach((name) => meals[period].vegetarian.push({ ...dish, name }));
+};
+
 const addExpertMenuDishes = (meals, optionId, value) => {
   const lines = cellText(value).split("\n").map((line) => line.trim()).filter(Boolean);
   if (!lines.length) return;
@@ -143,7 +153,7 @@ function parseEmployee(rows) {
     add("lunch", "soup", lunch[6]);
     add("lunch", "noodles", lunch[7]);
     add("lunch", "porridge", lunch[8]);
-    add("lunch", "vegetarian", lunch[9]);
+    addEmployeeVegetarianDishes(mealsByDay[day], "lunch", lunch[9]);
 
     add("dinner", "rice_1", dinner[1]);
     add("dinner", "rice_2", dinner[2]);
@@ -154,7 +164,7 @@ function parseEmployee(rows) {
     add("dinner", "noodles", dinner[7]);
     add("dinner", "savory_stir_fry", dinner[8]);
     add("dinner", "porridge", dinner[9]);
-    add("dinner", "vegetarian", dinner[10]);
+    addEmployeeVegetarianDishes(mealsByDay[day], "dinner", dinner[10]);
   }
   return { mealsByDay, mealStructure: EMPLOYEE_STRUCTURE };
 }

@@ -692,11 +692,17 @@ function WeekMenuContent({
                         })}
                       </div>
                     ) : (
-                      <div className="flex h-full w-full flex-wrap content-center justify-center gap-3">
+                      <div className={`flex h-full w-full gap-3 ${activeCategory === "vegetarian" && menu.guestType !== "expert" ? "flex-nowrap justify-start overflow-x-auto scrollbar-hide sm:justify-center" : "flex-wrap content-center justify-center"}`}>
                         {categoryViews.find(({ id }) => id === activeCategory)?.optionIds.flatMap((category) => (expertLunchFlow && category === "vegetarian" ? getCombinedExpertVegetarianFood(displayedMeals[period]?.[category]) : expertLunchFlow ? getExpertMenuFoods(displayedMeals[period]?.[category], category) : displayedMeals[period]?.[category] || []).map((food, index) => {
                           const name = typeof food === "string" ? food : food.name || "";
                           const nameEn = typeof food === "string" ? "" : food.nameEn || "";
                           const displayName = i18n.language === "en" ? nameEn || name : name;
+                          if (activeCategory === "vegetarian" && menu.guestType !== "expert") {
+                            return <article key={food._id || `${category}-${index}`} className="w-[140px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:w-[160px]">
+                              <div className="aspect-square w-full bg-orange-50"><img src={typeof food === "string" ? "https://placehold.co/600" : food.image || "https://placehold.co/600"} alt={displayName} loading="lazy" decoding="async" className="h-full w-full object-cover" /></div>
+                              <div className="px-3 py-2"><p className="line-clamp-2 text-sm font-semibold text-slate-800">{displayName}</p></div>
+                            </article>;
+                          }
                           const horizontalCard = activeCategory === "vegetarian" || activeCategory === "noodles" || activeCategory === "soup";
                           return horizontalCard ? (
                             <article key={food._id || `${category}-${index}`} className="grid h-full min-h-32 w-full max-w-[550px] grid-cols-[96px_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:min-h-0 sm:h-full sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-5 sm:p-4">
