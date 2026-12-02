@@ -37,45 +37,27 @@ function MenuWeekCreate() {
     }, []);
 
     const handleSave = async (formData) => {
-
+        const payloads = Array.isArray(formData) ? formData : [formData];
+        const savedTypes = [];
         try {
-
             setLoading(true);
-
-            const res = await createMenu(formData);
-
-            toast.success(
-
-                res.data.message ||
-
-                "Tạo Menu tuần thành công."
-
-            );
-
+            for (const payload of payloads) {
+                await createMenu(payload);
+                savedTypes.push(payload.get("guestType") === "expert" ? "Chuyên gia" : "Nhân viên");
+            }
+            toast.success(payloads.length > 1
+                ? `Đã lưu menu Nhân viên và Chuyên gia cho tuần ${payloads[0].get("week")}.`
+                : "Tạo Menu tuần thành công.");
             navigate("/admin/menu");
-
-        }
-
-        catch (err) {
-
+        } catch (err) {
             console.error(err);
-
-            toast.error(
-
-                err.response?.data?.message ||
-
-                "Tạo Menu thất bại."
-
-            );
-
-        }
-
-        finally {
-
+            const message = err.response?.data?.message || "Tạo Menu thất bại.";
+            toast.error(savedTypes.length
+                ? `Đã lưu menu ${savedTypes.join(" và ")}, nhưng menu còn lại lỗi: ${message}`
+                : message);
+        } finally {
             setLoading(false);
-
         }
-
     };
 
     return (

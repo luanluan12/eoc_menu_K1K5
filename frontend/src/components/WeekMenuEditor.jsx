@@ -4,6 +4,118 @@ import { FileSpreadsheet } from "lucide-react";
 import DayMenuEditor from "./DayMenuEditor";
 import { EMPLOYEE_STRUCTURE, EXPERT_STRUCTURE, importMenuExcel } from "../utils/menuExcelImporter";
 
+const getStructureForType = (guestType, mealStructure) =>
+  mealStructure || (guestType === "expert" ? EXPERT_STRUCTURE : EMPLOYEE_STRUCTURE);
+
+const hasMenuContent = (draft) => {
+  if (!draft?.days?.length) return false;
+  const structure = getStructureForType(draft.guestType, draft.mealStructure);
+  return draft.days.some((day) => structure.some(({ id: period, options = [] }) =>
+    options.some(({ id: category }) => (day.meals?.[period]?.[category] || []).some((dish) =>
+      typeof dish === "string" ? dish.trim() : dish?.name?.trim() || dish?.image,
+    )),
+  ));
+};
+
+const getDraftValidationError = (draft) => {
+  const structure = getStructureForType(draft.guestType, draft.mealStructure);
+  for (const [dayIndex, day] of draft.days.entries()) {
+    const itemsFor = (period) => (structure.find((item) => item.id === period)?.options || []).flatMap(({ id: category }) =>
+      (day.meals?.[period]?.[category] || []).map((dish) => typeof dish === "string" ? { name: dish, image: "" } : dish),
+    );
+    for (const periodConfig of structure) {
+      const period = periodConfig.id;
+      const periodItems = itemsFor(period).filter((dish) => dish.name?.trim() || dish.image);
+      for (const group of periodConfig.choiceGroups || []) {
+        if (group.required && (periodConfig.required || periodItems.length > 0)) {
+          const availableOptionCount = periodConfig.options
+            .filter((option) => option.choiceGroup === group.id)
+            .filter((option) => (day.meals?.[period]?.[option.id] || []).some((dish) => (typeof dish === "string" ? dish : dish?.name)?.trim())).length;
+          if (availableOptionCount < 2) return `Ngày ${dayIndex + 1} (${day.name}): ${group.label} cần đủ 2 lựa chọn có món.`;
+        }
+      }
+      if (periodConfig.required && periodItems.length === 0) {
+        return `Ngày ${dayIndex + 1} (${day.name}): ${periodConfig.label} cần ít nhất một món.`;
+      }
+      if (itemsFor(period).some((dish) => (dish.name?.trim() || dish.image) && !dish.name?.trim())) {
+        return `Ngày ${dayIndex + 1} (${day.name}): Mỗi món trong ${periodConfig.label} cần có tên.`;
+      }
+    }
+  }
+  return null;
+};
+
+const buildMenuFormData = ({ week, guestType, days, openTime, deadline, mealStructure }) => {
+  const structure = getStructureForType(guestType, mealStructure);
+  const formData = new FormData();
+  formData.append("week", week);
+  formData.append("guestType", guestType);
+  formData.append("mealStructure", JSON.stringify(structure));
+  formData.append("year", Number(week.split("-W")[0]));
+  formData.append("openTime", openTime);
+  formData.append("deadline", deadline);
+
+  const jsonDays = days.map((day) => ({
+    date: day.date,
+    mains: (day.mains || []).map((dish) => ({
+      name: dish.name,
+      nameEn: dish.nameEn || "",
+      subtitle: dish.subtitle || "",
+      subtitleEn: dish.subtitleEn || "",
+      vegetarian: dish.vegetarian || false,
+      type: dish.type || "normal",
+      image: dish.image instanceof File ? "" : dish.image || "",
+      imagePublicId: dish.imagePublicId || "",
+    })),
+    drinks: day.drink?.name ? [{
+      name: day.drink.name,
+      nameEn: day.drink.nameEn || "",
+      subtitle: day.drink.subtitle || "",
+      subtitleEn: day.drink.subtitleEn || "",
+      type: "drink",
+      image: day.drink.image instanceof File ? "" : day.drink.image || "",
+      imagePublicId: day.drink.imagePublicId || "",
+    }] : [],
+    soups: day.soup?.name ? [{
+      name: day.soup.name,
+      nameEn: day.soup.nameEn || "",
+      subtitle: day.soup.subtitle || "",
+      subtitleEn: day.soup.subtitleEn || "",
+      type: "soup",
+      image: day.soup.image instanceof File ? "" : day.soup.image || "",
+      imagePublicId: day.soup.imagePublicId || "",
+    }] : [],
+    desserts: [],
+    meals: Object.fromEntries(structure.map(({ id: period, options }) => [period, Object.fromEntries(options.map(({ id: category }) => [
+      category,
+      (day.meals?.[period]?.[category] || []).map((dish) => ({
+        _id: dish._id,
+        name: typeof dish === "string" ? dish : dish.name || "",
+        nameEn: dish.nameEn || "",
+        subtitle: dish.subtitle || "",
+        subtitleEn: dish.subtitleEn || "",
+        image: dish.image instanceof File ? "" : dish.image || "",
+        imagePublicId: dish.imagePublicId || "",
+      })),
+    ]))])),
+  }));
+  formData.append("days", JSON.stringify(jsonDays));
+
+  days.forEach((day, dayIndex) => {
+    (day.mains || []).forEach((dish, dishIndex) => {
+      if (dish.image instanceof File) formData.append(`main_${dayIndex}_${dishIndex}_image`, dish.image);
+    });
+    if (day.drink?.image instanceof File) formData.append(`drink_${dayIndex}_0_image`, day.drink.image);
+    if (day.soup?.image instanceof File) formData.append(`soup_${dayIndex}_0_image`, day.soup.image);
+    structure.forEach(({ id: period, options }) => options.forEach(({ id: category }) => {
+      (day.meals?.[period]?.[category] || []).forEach((dish, dishIndex) => {
+        if (dish.image instanceof File) formData.append(`meal_${dayIndex}_${period}_${category}_${dishIndex}_image`, dish.image);
+      });
+    }));
+  });
+  return formData;
+};
+
 function WeekMenuEditor({
   initialData = null,
 
@@ -15,6 +127,7 @@ function WeekMenuEditor({
 }) {
   const [week, setWeek] = useState("");
   const [guestType, setGuestType] = useState("employee");
+  const [menuDrafts, setMenuDrafts] = useState({});
 
   const [days, setDays] = useState([]);
 
@@ -288,6 +401,33 @@ function WeekMenuEditor({
     setDays(clone);
   };
 
+  const changeGuestType = (nextGuestType) => {
+    if (nextGuestType === guestType) return;
+    setMenuDrafts((current) => ({
+      ...current,
+      [guestType]: { guestType, days, mealStructure, importedWeek },
+    }));
+
+    const nextDraft = menuDrafts[nextGuestType];
+    if (nextDraft) {
+      setDays(nextDraft.days);
+      setMealStructure(nextDraft.mealStructure || null);
+      setImportedWeek(nextDraft.importedWeek || "");
+    } else {
+      setDays(days.map((day) => ({
+        ...day,
+        mains: [],
+        meals: {},
+        drink: { name: "", image: null },
+        soup: { name: "", image: null },
+      })));
+      setMealStructure(null);
+      setImportedWeek("");
+    }
+    setCurrentDay(0);
+    setGuestType(nextGuestType);
+  };
+
   const handleExcelImport = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -352,197 +492,40 @@ function WeekMenuEditor({
 
   const submit = () => {
     if (loading) return;
-
     if (!week) {
       alert("Vui lòng chọn tuần");
-
       return;
     }
 
-    for (const [dayIndex, day] of days.entries()) {
-      const itemsFor = (period) => (resolvedMealStructure.find((item) => item.id === period)?.options || []).flatMap(({ id: category }) =>
-        (day.meals?.[period]?.[category] || []).map((dish) =>
-          typeof dish === "string" ? { name: dish, image: "" } : dish,
-        ),
-      );
-      for (const periodConfig of resolvedMealStructure) {
-        const period = periodConfig.id;
-        const periodItems = itemsFor(period).filter((dish) => dish.name?.trim() || dish.image);
-        for (const group of periodConfig.choiceGroups || []) {
-          if (group.required && (periodConfig.required || periodItems.length > 0)) {
-            const availableOptionCount = periodConfig.options.filter((option) => option.choiceGroup === group.id)
-              .filter((option) => (day.meals?.[period]?.[option.id] || []).some((dish) => dish.name?.trim())).length;
-            if (availableOptionCount < 2) {
-              alert(`Ngày ${dayIndex + 1} (${day.name}): ${group.label} cần đủ 2 lựa chọn có món.`);
-              return;
-            }
-          }
-        }
-        if (periodConfig.required && periodItems.length === 0) {
-          alert(`Ngày ${dayIndex + 1} (${day.name}): ${periodConfig.label} cần ít nhất một món.`);
-          return;
-        }
-        for (const dish of itemsFor(period)) {
-          if (!dish.name?.trim() && !dish.image) continue;
-          if (!dish.name?.trim()) {
-            alert(`Ngày ${dayIndex + 1} (${day.name}): Mỗi món trong ${periodConfig.label} cần có tên.`);
-            return;
-          }
-        }
+    const draftsByType = {
+      ...menuDrafts,
+      [guestType]: { guestType, days, mealStructure },
+    };
+    const draftsToSave = ["employee", "expert"]
+      .map((type) => draftsByType[type])
+      .filter(hasMenuContent);
+
+    if (!draftsToSave.length) {
+      alert("Vui lòng import hoặc nhập ít nhất một thực đơn.");
+      return;
+    }
+
+    for (const draft of draftsToSave) {
+      const error = getDraftValidationError(draft);
+      if (error) {
+        const label = draft.guestType === "expert" ? "Menu Chuyên gia" : "Menu Nhân viên";
+        alert(label + ": " + error);
+        return;
       }
     }
 
-    const formData = new FormData();
-
-    // ========================
-    // Week
-    // ========================
-
-    formData.append("week", week);
-
-    formData.append("guestType", guestType);
-    formData.append("mealStructure", JSON.stringify(resolvedMealStructure));
-
-    formData.append(
-      "year",
-
-      Number(week.split("-W")[0]),
-    );
-
-    formData.append("openTime", openTime);
-
-    formData.append("deadline", deadline);
-
-    // ========================
-    // JSON
-    // ========================
-
-    const jsonDays = days.map((day) => ({
-      date: day.date,
-
-      mains: day.mains.map((dish) => ({
-        name: dish.name,
-
-        nameEn: dish.nameEn || "",
-
-        subtitle: dish.subtitle || "",
-
-        subtitleEn: dish.subtitleEn || "",
-
-        vegetarian: dish.vegetarian || false,
-
-        type: dish.type || "normal",
-
-        image: dish.image instanceof File ? "" : dish.image || "",
-        imagePublicId: dish.imagePublicId || "",
-      })),
-
-      drinks: day.drink?.name
-        ? [
-            {
-              name: day.drink.name,
-
-              nameEn: day.drink.nameEn || "",
-
-              subtitle: day.drink.subtitle || "",
-
-              subtitleEn: day.drink.subtitleEn || "",
-
-              type: "drink",
-
-              image:
-                day.drink.image instanceof File ? "" : day.drink.image || "",
-              imagePublicId: day.drink.imagePublicId || "",
-            },
-          ]
-        : [],
-
-      soups: day.soup?.name
-        ? [
-            {
-              name: day.soup.name,
-
-              nameEn: day.soup.nameEn || "",
-
-              subtitle: day.soup.subtitle || "",
-
-              subtitleEn: day.soup.subtitleEn || "",
-
-              type: "soup",
-
-              image: day.soup.image instanceof File ? "" : day.soup.image || "",
-              imagePublicId: day.soup.imagePublicId || "",
-            },
-          ]
-        : [],
-
-      desserts: [],
-      meals: Object.fromEntries(resolvedMealStructure.map(({ id: period, options }) => [period, Object.fromEntries(options.map(({ id: category }) => [category, (day.meals?.[period]?.[category] || []).map((dish) => ({
-        _id: dish._id,
-        name: typeof dish === "string" ? dish : dish.name || "",
-        nameEn: dish.nameEn || "",
-        subtitle: dish.subtitle || "",
-        subtitleEn: dish.subtitleEn || "",
-        image: dish.image instanceof File ? "" : dish.image || "",
-        imagePublicId: dish.imagePublicId || "",
-      }))]))])),
+    const payloads = draftsToSave.map((draft) => buildMenuFormData({
+      ...draft,
+      week,
+      openTime,
+      deadline,
     }));
-
-    formData.append(
-      "days",
-
-      JSON.stringify(jsonDays),
-    );
-
-    // ========================
-    // Upload Images
-    // ========================
-
-    days.forEach((day, dayIndex) => {
-      // Main
-
-      day.mains.forEach((dish, dishIndex) => {
-        if (dish.image instanceof File) {
-          formData.append(
-            `main_${dayIndex}_${dishIndex}_image`,
-
-            dish.image,
-          );
-        }
-      });
-
-      // Drink
-
-      if (day.drink?.image instanceof File) {
-        formData.append(
-          `drink_${dayIndex}_0_image`,
-
-          day.drink.image,
-        );
-      }
-
-      // Soup
-
-      if (day.soup?.image instanceof File) {
-        formData.append(
-          `soup_${dayIndex}_0_image`,
-
-          day.soup.image,
-        );
-      }
-
-      resolvedMealStructure.forEach(({ id: period, options }) => {
-        options.forEach(({ id: category }) => {
-          (day.meals?.[period]?.[category] || []).forEach((dish, dishIndex) => {
-            if (dish.image instanceof File) {
-              formData.append(`meal_${dayIndex}_${period}_${category}_${dishIndex}_image`, dish.image);
-            }
-          });
-        });
-      });
-    });
-
-    onSave(formData);
+    onSave(payloads.length === 1 ? payloads[0] : payloads);
   };
 
   return (
@@ -554,13 +537,18 @@ function WeekMenuEditor({
           <select
             value={guestType}
             disabled={!!initialData}
-            onChange={(event) => { setGuestType(event.target.value); setMealStructure(null); setImportedWeek(""); setDays((currentDays) => currentDays.map((day) => ({ ...day, meals: {} }))); }}
+            onChange={(event) => changeGuestType(event.target.value)}
             aria-label="Loại user của menu"
             className="w-full rounded-xl border p-3 sm:w-56"
           >
             <option value="employee">Menu cho Nhân viên</option>
             <option value="expert">Menu cho Chuyên gia</option>
           </select>
+          {!initialData && menuDrafts[guestType === "employee" ? "expert" : "employee"] && (
+            <span className="text-sm font-medium text-emerald-700">
+              Menu {guestType === "employee" ? "Chuyên gia" : "Nhân viên"} đã được giữ tạm.
+            </span>
+          )}
           {!initialData && (
             <>
               <input ref={excelInputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleExcelImport} />
@@ -575,7 +563,13 @@ function WeekMenuEditor({
             min={allowedWeek}
             max={allowedWeek}
             disabled={!!initialData}
-            onChange={(e) => setWeek(e.target.value)}
+            onChange={(event) => {
+              if (event.target.value !== week) {
+                setMenuDrafts({});
+                setImportedWeek("");
+              }
+              setWeek(event.target.value);
+            }}
             className="w-full rounded-xl border p-3 sm:w-auto"
           />
 
@@ -686,7 +680,7 @@ function WeekMenuEditor({
             : "bg-orange-600 hover:bg-orange-700"
         }`}
           >
-            {loading ? "Đang tạo menu..." : "💾 Lưu Menu Tuần"}
+            {loading ? "Đang tạo menu..." : `💾 Lưu ${hasMenuContent({ guestType, days, mealStructure }) && hasMenuContent(menuDrafts[guestType === "employee" ? "expert" : "employee"]) ? "2 Menu Tuần" : "Menu Tuần"}`}
           </button>
         </div>
       )}
