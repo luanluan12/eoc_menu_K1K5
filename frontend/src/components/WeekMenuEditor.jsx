@@ -544,11 +544,6 @@ function WeekMenuEditor({
             <option value="employee">Menu cho Nhân viên</option>
             <option value="expert">Menu cho Chuyên gia</option>
           </select>
-          {!initialData && menuDrafts[guestType === "employee" ? "expert" : "employee"] && (
-            <span className="text-sm font-medium text-emerald-700">
-              Menu {guestType === "employee" ? "Chuyên gia" : "Nhân viên"} đã được giữ tạm.
-            </span>
-          )}
           {!initialData && (
             <>
               <input ref={excelInputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleExcelImport} />
