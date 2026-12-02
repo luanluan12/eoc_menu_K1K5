@@ -17,6 +17,8 @@ function MenuWeekEdit() {
 
     const [loading, setLoading] = useState(true);
 
+    const [saving, setSaving] = useState(false);
+
     const [menu, setMenu] = useState(null);
 
     useEffect(() => {
@@ -65,7 +67,7 @@ function MenuWeekEdit() {
 
         try {
 
-            setLoading(true);
+            setSaving(true);
 
             const res = await updateMenu(
                 id,
@@ -102,7 +104,7 @@ function MenuWeekEdit() {
 
         finally {
 
-            setLoading(false);
+            setSaving(false);
 
         }
 
@@ -153,6 +155,8 @@ function MenuWeekEdit() {
                 initialData={menu}
 
                 onSave={handleSave}
+
+                loading={saving}
 
             />
 

@@ -529,7 +529,8 @@ function WeekMenuEditor({
   };
 
   return (
-    <div className="space-y-8">
+    <>
+    <div className="space-y-8" inert={loading} aria-busy={loading}>
       {/* Header */}
 
       <div className="rounded-2xl bg-white p-4 shadow sm:p-6">
@@ -675,11 +676,20 @@ function WeekMenuEditor({
             : "bg-orange-600 hover:bg-orange-700"
         }`}
           >
-            {loading ? "Đang tạo menu..." : `💾 Lưu ${hasMenuContent({ guestType, days, mealStructure }) && hasMenuContent(menuDrafts[guestType === "employee" ? "expert" : "employee"]) ? "2 Menu Tuần" : "Menu Tuần"}`}
+            {loading ? "Đang lưu menu..." : `💾 Lưu ${hasMenuContent({ guestType, days, mealStructure }) && hasMenuContent(menuDrafts[guestType === "employee" ? "expert" : "employee"]) ? "2 Menu Tuần" : "Menu Tuần"}`}
           </button>
         </div>
       )}
     </div>
+    {loading && (
+      <div className="fixed inset-0 z-[1000] flex cursor-wait items-center justify-center bg-slate-950/35 px-4" role="status" aria-live="polite">
+        <div className="flex items-center gap-3 rounded-2xl bg-white px-6 py-5 text-slate-800 shadow-2xl">
+          <span className="h-6 w-6 animate-spin rounded-full border-4 border-orange-200 border-t-orange-600" aria-hidden="true" />
+          <span className="font-semibold">Đang lưu menu, vui lòng chờ...</span>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
 

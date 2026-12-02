@@ -698,9 +698,9 @@ function WeekMenuContent({
                           const nameEn = typeof food === "string" ? "" : food.nameEn || "";
                           const displayName = i18n.language === "en" ? nameEn || name : name;
                           if (activeCategory === "vegetarian" && menu.guestType !== "expert") {
-                            return <article key={food._id || `${category}-${index}`} className="w-[140px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:w-[160px]">
-                              <div className="aspect-square w-full bg-orange-50"><img src={typeof food === "string" ? "https://placehold.co/600" : food.image || "https://placehold.co/600"} alt={displayName} loading="lazy" decoding="async" className="h-full w-full object-cover" /></div>
-                              <div className="px-3 py-2"><p className="line-clamp-2 text-sm font-semibold text-slate-800">{displayName}</p></div>
+                            return <article key={food._id || `${category}-${index}`} className="w-[140px] shrink-0 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:w-[160px]">
+                              <div className="aspect-square w-full overflow-hidden rounded-xl bg-orange-50"><img src={typeof food === "string" ? "https://placehold.co/600" : food.image || "https://placehold.co/600"} alt={displayName} loading="lazy" decoding="async" className="h-full w-full object-cover" /></div>
+                              <div className="px-1 pb-1 pt-2"><p className="line-clamp-2 text-sm font-semibold text-slate-800">{displayName}</p></div>
                             </article>;
                           }
                           const horizontalCard = activeCategory === "vegetarian" || activeCategory === "noodles" || activeCategory === "soup";
@@ -715,9 +715,9 @@ function WeekMenuContent({
                               </div>
                             </article>
                           ) : (
-                            <article key={food._id || `${category}-${index}`} className="w-[170px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                              <div className="aspect-square w-full bg-orange-50"><img src={typeof food === "string" ? "https://placehold.co/600" : food.image || "https://placehold.co/600"} alt={displayName} className="h-full w-full object-cover" /></div>
-                              <div className="px-3 py-2"><p className="line-clamp-2 text-sm font-semibold text-slate-800">{displayName}</p></div>
+                            <article key={food._id || `${category}-${index}`} className="w-[170px] rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+                              <div className="aspect-square w-full overflow-hidden rounded-xl bg-orange-50"><img src={typeof food === "string" ? "https://placehold.co/600" : food.image || "https://placehold.co/600"} alt={displayName} loading="lazy" decoding="async" className="h-full w-full object-cover" /></div>
+                              <div className="px-1 pb-1 pt-2"><p className="line-clamp-2 text-sm font-semibold text-slate-800">{displayName}</p></div>
                             </article>
                           );
                         }))}
