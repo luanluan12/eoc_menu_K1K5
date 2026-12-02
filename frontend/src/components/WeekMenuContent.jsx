@@ -33,24 +33,6 @@ function getExpertMenuFoods(items = [], category) {
   }));
 }
 
-function getCombinedExpertVegetarianFood(items = []) {
-  const foods = (Array.isArray(items) ? items : []).filter((food) => typeof food === "string" ? food.trim() : food?.name?.trim());
-  if (!foods.length) return [];
-
-  const getNames = (value) => (value || "").split(/\s+\+\s+/).map((part) => part.trim()).filter(Boolean);
-  const names = foods.flatMap((food) => getNames(typeof food === "string" ? food : food.name));
-  const namesEn = foods.flatMap((food) => typeof food === "string" ? [] : getNames(food.nameEn));
-  const firstFood = foods.find((food) => typeof food !== "string") || {};
-
-  return [{
-    ...firstFood,
-    _id: foods.map((food, index) => typeof food === "string" ? `vegetarian-${index}` : food._id || `vegetarian-${index}`).join("-"),
-    name: names.join(" + "),
-    nameEn: namesEn.join(" + "),
-    image: foods.find((food) => typeof food !== "string" && food.image)?.image || "",
-  }];
-}
-
 function getMealStructure(menu) {
   const structure = Array.isArray(menu?.mealStructure) && menu.mealStructure.length
     ? menu.mealStructure
@@ -692,12 +674,12 @@ function WeekMenuContent({
                         })}
                       </div>
                     ) : (
-                      <div className={`flex h-full w-full gap-3 ${activeCategory === "vegetarian" && menu.guestType !== "expert" ? "flex-nowrap justify-start overflow-x-auto scrollbar-hide sm:justify-center" : "flex-wrap content-center justify-center"}`}>
-                        {categoryViews.find(({ id }) => id === activeCategory)?.optionIds.flatMap((category) => (expertLunchFlow && category === "vegetarian" ? getCombinedExpertVegetarianFood(displayedMeals[period]?.[category]) : expertLunchFlow ? getExpertMenuFoods(displayedMeals[period]?.[category], category) : displayedMeals[period]?.[category] || []).map((food, index) => {
+                      <div className={`flex h-full w-full gap-3 ${activeCategory === "vegetarian" ? "flex-nowrap justify-start overflow-x-auto scrollbar-hide sm:justify-center" : "flex-wrap content-center justify-center"}`}>
+                        {categoryViews.find(({ id }) => id === activeCategory)?.optionIds.flatMap((category) => (expertLunchFlow ? getExpertMenuFoods(displayedMeals[period]?.[category], category) : displayedMeals[period]?.[category] || []).map((food, index) => {
                           const name = typeof food === "string" ? food : food.name || "";
                           const nameEn = typeof food === "string" ? "" : food.nameEn || "";
                           const displayName = i18n.language === "en" ? nameEn || name : name;
-                          if (activeCategory === "vegetarian" && menu.guestType !== "expert") {
+                          if (activeCategory === "vegetarian") {
                             return <article key={food._id || `${category}-${index}`} className="flex w-[140px] shrink-0 flex-col rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:w-[160px]">
                               <div className="aspect-square w-full overflow-hidden rounded-xl bg-orange-50"><img src={typeof food === "string" ? "https://placehold.co/600" : food.image || "https://placehold.co/600"} alt={displayName} loading="lazy" decoding="async" className="h-full w-full object-cover" /></div>
                               <div className="flex min-h-16 flex-1 items-center justify-center px-1 py-2 text-center"><p className="line-clamp-2 text-sm font-semibold text-slate-800">{displayName}</p></div>

@@ -7,6 +7,31 @@ import { EMPLOYEE_STRUCTURE, EXPERT_STRUCTURE, importMenuExcel } from "../utils/
 const getStructureForType = (guestType, mealStructure) =>
   mealStructure || (guestType === "expert" ? EXPERT_STRUCTURE : EMPLOYEE_STRUCTURE);
 
+const splitCombinedExpertLunchDishes = (meals, guestType) => {
+  if (guestType !== "expert" || !meals) return meals || {};
+  return Object.fromEntries(Object.entries(meals).map(([period, categories]) => {
+    if (period !== "lunch") return [period, categories || {}];
+    const nextCategories = { ...(categories || {}) };
+    ["main_1", "main_2", "vegetarian"].forEach((category) => {
+      const dishes = categories?.[category];
+      if (!Array.isArray(dishes)) return;
+      nextCategories[category] = dishes.flatMap((dish) => {
+        const name = typeof dish === "string" ? dish : dish?.name || "";
+        const names = name.split(/\s+\+\s+/).map((part) => part.trim()).filter(Boolean);
+        if (names.length < 2) return [dish];
+        const namesEn = (typeof dish === "string" ? "" : dish?.nameEn || "").split(/\s+\+\s+/);
+        return names.map((part, index) => ({
+          ...(typeof dish === "string" ? {} : dish),
+          ...(index > 0 ? { _id: undefined, imagePublicId: "" } : {}),
+          name: part,
+          nameEn: namesEn[index]?.trim() || "",
+        }));
+      });
+    });
+    return [period, nextCategories];
+  }));
+};
+
 const hasMenuContent = (draft) => {
   if (!draft?.days?.length) return false;
   const structure = getStructureForType(draft.guestType, draft.mealStructure);
@@ -171,12 +196,12 @@ function WeekMenuEditor({
       },
 
       mains: day.mains || [],
-      meals: day.meals || {
+      meals: splitCombinedExpertLunchDishes(day.meals || {
         lunch: {
           rice: day.mains || [], vegetarian: [], noodles: day.drinks || [], soup: day.soups || [],
         },
         dinner: { rice: [], vegetarian: [], noodles: [], soup: [] },
-      },
+      }, initialData.guestType),
     }));
 
     if (loadedDays.length === 5) {
@@ -466,10 +491,10 @@ function WeekMenuEditor({
 
         return {
           ...day,
-          meals: sourceDay.meals || {
+          meals: splitCombinedExpertLunchDishes(sourceDay.meals || {
             lunch: { rice: sourceDay.mains || [], vegetarian: [], noodles: sourceDay.drinks || [], soup: sourceDay.soups || [] },
             dinner: { rice: [], vegetarian: [], noodles: [], soup: [] },
-          },
+          }, guestType),
           mains: (sourceDay.mains || []).map(cloneDish),
           drink: sourceDay.drinks?.[0]
             ? cloneDish(sourceDay.drinks[0])
