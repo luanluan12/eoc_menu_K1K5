@@ -82,4 +82,30 @@ router.put(
 
 router.get("/:id", auth, admin("admin"), menuController.getMenuById);
 
+// Keep upload errors in the same JSON format as controller errors so the
+// admin UI can show the actual reason instead of a generic update failure.
+router.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
+  if (err instanceof multer.MulterError) {
+    const message = err.code === "LIMIT_FILE_SIZE"
+      ? "Ảnh món ăn vượt quá giới hạn 5 MB."
+      : "Không thể đọc ảnh món ăn. Vui lòng kiểm tra định dạng ảnh.";
+    return res.status(err.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({
+      success: false,
+      message,
+    });
+  }
+
+  if (err.message === "Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.") {
+    return res.status(400).json({ success: false, message: err.message });
+  }
+
+  console.error("Menu upload failed:", err);
+  return res.status(503).json({
+    success: false,
+    message: "Không tải được ảnh menu lên kho lưu trữ. Vui lòng thử lại sau.",
+  });
+});
+
 module.exports = router;

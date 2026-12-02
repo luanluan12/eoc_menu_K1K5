@@ -88,11 +88,13 @@ function MenuWeekEdit() {
 
             console.log(err);
 
+            const errorMessage = err.response?.data?.message
+                || (err.response ? "Máy chủ từ chối cập nhật menu." : err.message)
+                || "Cập nhật thất bại.";
+
             toast.error(
 
-                err.response?.data?.message ||
-
-                "Cập nhật thất bại."
+                errorMessage
 
             );
 
