@@ -7,6 +7,23 @@ import { EMPLOYEE_STRUCTURE, EXPERT_STRUCTURE, importMenuExcel } from "../utils/
 const getStructureForType = (guestType, mealStructure) =>
   mealStructure || (guestType === "expert" ? EXPERT_STRUCTURE : EMPLOYEE_STRUCTURE);
 
+const normalizeDishFileName = (value) => String(value || "")
+  .replace(/\.[^.]+$/, "")
+  .replace(/^\d+[\s._-]+/, "")
+  .replace(/đ/gi, "d")
+  .normalize("NFD")
+  .replace(/\p{Diacritic}/gu, "")
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, " ")
+  .trim();
+
+const readFilePreview = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(new Error(`Không đọc được ảnh ${file.name}.`));
+  reader.readAsDataURL(file);
+});
+
 const splitCombinedExpertLunchDishes = (meals, guestType) => {
   if (guestType !== "expert" || !meals) return meals || {};
   return Object.fromEntries(Object.entries(meals).map(([period, categories]) => {
@@ -167,7 +184,9 @@ function WeekMenuEditor({
   const [importedWeek, setImportedWeek] = useState("");
   const [mealStructure, setMealStructure] = useState(null);
   const [excelImporting, setExcelImporting] = useState(false);
+  const [imagesImporting, setImagesImporting] = useState(false);
   const excelInputRef = useRef(null);
+  const imagesInputRef = useRef(null);
   const resolvedMealStructure = mealStructure || (guestType === "expert" ? EXPERT_STRUCTURE : EMPLOYEE_STRUCTURE);
   useEffect(() => {
     if (!initialData) return;
@@ -474,6 +493,89 @@ function WeekMenuEditor({
     }
   };
 
+  const handleImagesImport = async (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (!files.length) return;
+
+    const targets = [];
+    days.forEach((day, dayIndex) => {
+      resolvedMealStructure.forEach(({ id: period, options = [] }) => options.forEach(({ id: category }) => {
+        (day.meals?.[period]?.[category] || []).forEach((dish, dishIndex) => targets.push({
+          dayIndex, bucket: "meal", period, category, dishIndex,
+          name: typeof dish === "string" ? dish : dish?.name,
+        }));
+      }));
+      (day.mains || []).forEach((dish, dishIndex) => targets.push({ dayIndex, bucket: "mains", dishIndex, name: dish?.name }));
+      if (day.drink?.name) targets.push({ dayIndex, bucket: "drink", name: day.drink.name });
+      if (day.soup?.name) targets.push({ dayIndex, bucket: "soup", name: day.soup.name });
+    });
+
+    setImagesImporting(true);
+    try {
+      const assignments = [];
+      const unmatched = [];
+      const seenFileNames = new Set();
+      for (const file of files) {
+        const normalizedFileName = normalizeDishFileName(file.name);
+        if (!normalizedFileName) {
+          unmatched.push(file.name);
+          continue;
+        }
+        if (seenFileNames.has(normalizedFileName)) {
+          unmatched.push(`${file.name} (trùng tên ảnh)`);
+          continue;
+        }
+        seenFileNames.add(normalizedFileName);
+        const matches = targets.filter((target) => normalizeDishFileName(target.name) === normalizedFileName);
+        if (!matches.length) {
+          unmatched.push(file.name);
+          continue;
+        }
+        const preview = await readFilePreview(file);
+        matches.forEach((target) => assignments.push({ ...target, file, preview }));
+      }
+
+      if (assignments.length) {
+        setDays((currentDays) => currentDays.map((day, dayIndex) => {
+          const dayAssignments = assignments.filter((item) => item.dayIndex === dayIndex);
+          if (!dayAssignments.length) return day;
+          let nextDay = { ...day };
+          dayAssignments.forEach((item) => {
+            const setDishImage = (dish) => ({
+              ...(typeof dish === "string" ? { name: dish } : dish),
+              image: item.file,
+              preview: item.preview,
+            });
+            if (item.bucket === "meal") {
+              const meals = { ...(nextDay.meals || {}), [item.period]: { ...(nextDay.meals?.[item.period] || {}) } };
+              const list = [...(meals[item.period][item.category] || [])];
+              list[item.dishIndex] = setDishImage(list[item.dishIndex]);
+              meals[item.period][item.category] = list;
+              nextDay.meals = meals;
+            } else if (item.bucket === "mains") {
+              const mains = [...(nextDay.mains || [])];
+              mains[item.dishIndex] = setDishImage(mains[item.dishIndex]);
+              nextDay.mains = mains;
+            } else {
+              nextDay[item.bucket] = setDishImage(nextDay[item.bucket]);
+            }
+          });
+          return nextDay;
+        }));
+      }
+
+      const matchedFiles = new Set(assignments.map((item) => item.file.name)).size;
+      const summary = [`Đã ghép ${matchedFiles} ảnh vào ${assignments.length} món.`];
+      if (unmatched.length) summary.push(`Không tìm thấy món khớp với: ${unmatched.join(", ")}`);
+      alert(summary.join("\n"));
+    } catch (error) {
+      alert(error.message || "Không thể ghép ảnh theo tên món.");
+    } finally {
+      setImagesImporting(false);
+    }
+  };
+
   const importMenu = (menu) => {
     setDays((currentDays) =>
       currentDays.map((day, index) => {
@@ -578,6 +680,10 @@ function WeekMenuEditor({
               </button>
             </>
           )}
+          <input ref={imagesInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleImagesImport} />
+          <button type="button" onClick={() => imagesInputRef.current?.click()} disabled={imagesImporting || loading || !days.length} className="flex w-full items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 font-semibold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+            {imagesImporting ? "Đang ghép ảnh..." : "Tải ảnh"}
+          </button>
           <input
             type="week"
             value={week}
@@ -628,11 +734,9 @@ function WeekMenuEditor({
             </div>
           )}
         </div>
-        {!initialData && (
-          <p className="mt-3 text-sm text-slate-500">
-            Import sẽ nạp tên món và nhóm món theo Excel. Ảnh món là tùy chọn, có thể bổ sung trong từng ô món.
-          </p>
-        )}
+        <p className="mt-3 text-sm text-slate-500">
+          {initialData ? "Có thể chọn nhiều ảnh cùng lúc; tên file khớp với tên món (không phân biệt dấu hoặc chữ hoa/thường) để ghép tự động." : "Import Excel để nạp món; sau đó có thể chọn nhiều ảnh cùng lúc, tên file khớp với tên món (không phân biệt dấu hoặc chữ hoa/thường) để ghép tự động."}
+        </p>
 
         {importedWeek && (
           <p className="mt-3 text-sm text-orange-700">
