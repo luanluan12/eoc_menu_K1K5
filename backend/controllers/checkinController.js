@@ -84,7 +84,7 @@ exports.getTodayCheckins = async (req, res) => {
           ],
         },
       },
-    }).populate("user", "name email kitchen employeeId");
+    }).populate("user", "name email kitchen employeeId guestType");
 
     const checkins = orders
       .flatMap((order) => {
@@ -94,7 +94,7 @@ exports.getTodayCheckins = async (req, res) => {
 
         if (!day || !order.user) return [];
 
-        return getReceivedPeriods(day).map((period) => ({
+        return getReceivedPeriods(day, order.user.guestType).map((period) => ({
           orderId: order._id,
           mealPeriod: period,
           employee: {
@@ -106,7 +106,7 @@ exports.getTodayCheckins = async (req, res) => {
           receivedAt:
             (period === "breakfast" ? day.receivedBreakfastAt : period === "lunch" ? day.receivedLunchAt : day.receivedDinnerAt) ||
             day.receivedAt,
-          ...getMealsForPeriod(day, period),
+          ...getMealsForPeriod(day, period, order.user.guestType),
         }));
       })
       .sort((a, b) => new Date(b.receivedAt) - new Date(a.receivedAt));
@@ -226,7 +226,7 @@ exports.checkIn = async (req, res) => {
       });
     }
 
-    const mealData = getMealsForPeriod(day, mealPeriod);
+    const mealData = getMealsForPeriod(day, mealPeriod, order.user.guestType);
     const hasMeal =
       mealData.mains.length > 0 || mealData.drink || mealData.soup;
 
@@ -241,7 +241,7 @@ exports.checkIn = async (req, res) => {
       });
     }
 
-    if (isPeriodReceived(day, mealPeriod)) {
+    if (isPeriodReceived(day, mealPeriod, order.user.guestType)) {
       return res.status(409).json({
         success: false,
         message: mealPeriod === "breakfast"
@@ -253,7 +253,7 @@ exports.checkIn = async (req, res) => {
     }
 
     const receivedAt = new Date();
-    markPeriodReceived(day, mealPeriod, receivedAt);
+    markPeriodReceived(day, mealPeriod, receivedAt, order.user.guestType);
 
     await order.save();
     const io = req.app.get("io");

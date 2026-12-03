@@ -12,8 +12,8 @@ function getMealPeriodAt(date = new Date(), guestType = "employee") {
   return null;
 }
 
-function getMealsForPeriod(day, period) {
-  const legacyPeriod = getLegacyReceivedPeriod(day);
+function getMealsForPeriod(day, period, guestType = "employee") {
+  const legacyPeriod = getLegacyReceivedPeriod(day, guestType);
   const unassignedPeriod =
     legacyPeriod === "lunch" || legacyPeriod === "dinner"
       ? legacyPeriod
@@ -31,9 +31,9 @@ function getMealsForPeriod(day, period) {
   };
 }
 
-function getOrderedMealPeriods(day) {
+function getOrderedMealPeriods(day, guestType = "employee") {
   const periods = new Set();
-  const legacyPeriod = getLegacyReceivedPeriod(day);
+  const legacyPeriod = getLegacyReceivedPeriod(day, guestType);
   const unassignedPeriod =
     legacyPeriod === "lunch" || legacyPeriod === "dinner"
       ? legacyPeriod
@@ -48,23 +48,23 @@ function getOrderedMealPeriods(day) {
   return [...periods];
 }
 
-function getLegacyReceivedPeriod(day) {
+function getLegacyReceivedPeriod(day, guestType = "employee") {
   if (!day.received || day.receivedBreakfast || day.receivedLunch || day.receivedDinner) return null;
   if (!day.receivedAt) return "all";
 
-  return getMealPeriodAt(day.receivedAt) || "all";
+  return getMealPeriodAt(day.receivedAt, guestType) || "all";
 }
 
-function isPeriodReceived(day, period) {
+function isPeriodReceived(day, period, guestType = "employee") {
   if (period === "breakfast" && day.receivedBreakfast) return true;
   if (period === "lunch" && day.receivedLunch) return true;
   if (period === "dinner" && day.receivedDinner) return true;
 
-  const legacyPeriod = getLegacyReceivedPeriod(day);
+  const legacyPeriod = getLegacyReceivedPeriod(day, guestType);
   return legacyPeriod === "all" || legacyPeriod === period;
 }
 
-function getReceivedPeriods(day) {
+function getReceivedPeriods(day, guestType = "employee") {
   const periods = [];
 
   for (const period of ["breakfast", "lunch", "dinner"]) {
@@ -74,30 +74,30 @@ function getReceivedPeriods(day) {
 
   if (periods.length > 0) return periods;
 
-  const legacyPeriod = getLegacyReceivedPeriod(day);
+  const legacyPeriod = getLegacyReceivedPeriod(day, guestType);
   if (legacyPeriod === "all") return ["lunch"];
   return legacyPeriod ? [legacyPeriod] : [];
 }
 
-function getUnreceivedMeals(day) {
-  const legacyPeriod = getLegacyReceivedPeriod(day);
+function getUnreceivedMeals(day, guestType = "employee") {
+  const legacyPeriod = getLegacyReceivedPeriod(day, guestType);
   const unassignedPeriod =
     legacyPeriod === "lunch" || legacyPeriod === "dinner"
       ? legacyPeriod
       : "lunch";
   const mains = (day.mains || []).filter((item) => {
     const period = item.mealPeriod || unassignedPeriod;
-    return !isPeriodReceived(day, period);
+    return !isPeriodReceived(day, period, guestType);
   });
 
   return {
     mains,
     drink:
-      unassignedPeriod === "lunch" && !isPeriodReceived(day, "lunch")
+      unassignedPeriod === "lunch" && !isPeriodReceived(day, "lunch", guestType)
         ? day.drink || null
         : null,
     soup:
-      unassignedPeriod === "lunch" && !isPeriodReceived(day, "lunch")
+      unassignedPeriod === "lunch" && !isPeriodReceived(day, "lunch", guestType)
         ? day.soup || null
         : null,
   };
@@ -107,8 +107,8 @@ function hasAnyReceivedPeriod(day) {
   return day.received || day.receivedBreakfast || day.receivedLunch || day.receivedDinner;
 }
 
-function markPeriodReceived(day, period, receivedAt = new Date()) {
-  const legacyPeriod = getLegacyReceivedPeriod(day);
+function markPeriodReceived(day, period, receivedAt = new Date(), guestType = "employee") {
+  const legacyPeriod = getLegacyReceivedPeriod(day, guestType);
 
   if (legacyPeriod === "all" || legacyPeriod === "lunch") {
     day.receivedLunch = true;
@@ -130,10 +130,10 @@ function markPeriodReceived(day, period, receivedAt = new Date()) {
     day.receivedDinnerAt = receivedAt;
   }
 
-  const orderedPeriods = getOrderedMealPeriods(day);
+  const orderedPeriods = getOrderedMealPeriods(day, guestType);
   day.received =
     orderedPeriods.length > 0 &&
-    orderedPeriods.every((orderedPeriod) => isPeriodReceived(day, orderedPeriod));
+    orderedPeriods.every((orderedPeriod) => isPeriodReceived(day, orderedPeriod, guestType));
 
   if (day.received) {
     const receivedTimes = [day.receivedBreakfastAt, day.receivedLunchAt, day.receivedDinnerAt]

@@ -7,6 +7,12 @@ const User = require("../models/User");
 const { getUnreceivedMeals } = require("../utils/mealCheckin");
 const normalizeMealStructure = require("../utils/normalizeMealStructure");
 
+const REPORT_TIME_ZONE = "Asia/Ho_Chi_Minh";
+
+function parseReportDate(value) {
+  return moment.tz(value, REPORT_TIME_ZONE);
+}
+
 // ======================================================
 // Helpers
 // ======================================================
@@ -117,12 +123,15 @@ const mealGroupLabels = {
   noodles: "Món nước",
   soup: "Món soup",
   breakfast: "Thực đơn sáng",
+  main_1: "Thực đơn 1",
+  main_2: "Thực đơn 2",
 };
 
 function getMealGroupId(optionOrId) {
   if (!optionOrId) return "";
   const option = typeof optionOrId === "object" ? optionOrId : null;
   if (option?.autoSelect && option.id !== "breakfast") return "";
+  if (option?.id === "main_1" || option?.id === "main_2") return option.id;
   if (option?.choiceGroup === "main") return "rice";
   if (option?.choiceGroup === "stir_fry") return "stir_fry";
   if (option?.choiceGroup) return option.choiceGroup;
@@ -139,7 +148,7 @@ function getMealGroupOptions(periodConfig = {}) {
     if (!id) continue;
     groups.set(id, {
       id,
-      label: mealGroupLabels[id] || (option.choiceGroup ? "Món cơm" : option.label || id),
+      label: mealGroupLabels[id] || option.label || (option.choiceGroup ? "Món cơm" : id),
     });
   }
   return [...groups.values()];
@@ -241,7 +250,7 @@ function getMenuReportHeadersForDays(menuDays) {
 
   for (const { menu, day } of menuDays) {
     for (const header of getMenuReportHeaders(day, getMenuMealStructure(menu))) {
-      const id = `${header.type}:${header.id}`;
+      const id = getReportHeaderIdentity(header);
       if (seen.has(id)) continue;
       seen.add(id);
       headers.push(header);
@@ -249,6 +258,19 @@ function getMenuReportHeadersForDays(menuDays) {
   }
 
   return headers;
+}
+
+function getReportHeaderIdentity(header) {
+  if (header.type !== "main") return `${header.type}:${header.id}`;
+  return `${header.type}:${header.id}:${header.mealPeriod || "lunch"}:${header.category || ""}:${encodeURIComponent(header.name || "")}`;
+}
+
+function matchesMainReportHeader(header, main) {
+  if (header.type !== "main" || header.id !== String(main.dishId)) return false;
+  if (main.mealPeriod && (header.mealPeriod || "lunch") !== main.mealPeriod) return false;
+  if (main.category && header.category && header.category !== main.category) return false;
+  if (main.name && header.name && header.name !== main.name) return false;
+  return true;
 }
 
 function addReportHeaderKeys(headers) {
@@ -261,7 +283,7 @@ function addReportHeaderKeys(headers) {
   const categoryLabels = { rice: "Món cơm", vegetarian: "Món chay", noodles: "Món nước", soup: "Món soup" };
 
   headers.forEach((header) => {
-    header.key = `${header.type}:${header.id}`;
+    header.key = getReportHeaderIdentity(header);
     const periodLabel = ({ breakfast: "Sáng", lunch: "Trưa", dinner: "Chiều" })[header.mealPeriod] || header.mealPeriod;
     const baseLabel = header.type === "main" && header.category
       ? `[${periodLabel} · ${header.categoryLabel || categoryLabels[header.category] || header.category}] ${header.name}`
@@ -285,7 +307,9 @@ function reconcileReportHeaders(headers, orders, targetDate) {
   const addSnapshot = (type, item, mealPeriod = "lunch") => {
     if (!item?.dishId) return;
     const id = String(item.dishId);
-    const existing = headers.find((header) => header.type === type && header.id === id);
+    const existing = headers.find((header) => type === "main"
+      ? matchesMainReportHeader(header, item)
+      : header.type === type && header.id === id);
 
     if (existing) {
       if (item.name) existing.name = item.name;
@@ -379,7 +403,7 @@ exports.exportDailyExcel = async (req, res) => {
       });
     }
 
-    const targetDate = moment(date).tz("Asia/Ho_Chi_Minh").format("YYYY-MM-DD");
+    const targetDate = parseReportDate(date).format("YYYY-MM-DD");
 
     // ==================================================
     // Tìm menu chứa ngày này
@@ -419,7 +443,7 @@ exports.exportDailyExcel = async (req, res) => {
     // ==================================================
 
     let orderFilter = {
-      week: selectedMenu.week,
+      week: { $in: [...new Set(menuDays.map(({ menu }) => menu.week))] },
       status: "ordered",
     };
 
@@ -679,7 +703,7 @@ exports.exportDailyExcel = async (req, res) => {
         // =====================
 
         if (item.type === "main") {
-          const found = day.mains.find((m) => String(m.dishId) === item.id);
+          const found = day.mains.find((m) => matchesMainReportHeader(item, m));
 
           if (found) {
             value = found.quantity;
@@ -887,10 +911,7 @@ exports.getDailyReport = async (req, res) => {
       });
     }
 
-    const targetDate = moment(date)
-      .tz("Asia/Ho_Chi_Minh")
-
-      .format("YYYY-MM-DD");
+    const targetDate = parseReportDate(date).format("YYYY-MM-DD");
 
     // =====================================
     // Tìm menu
@@ -919,7 +940,7 @@ exports.getDailyReport = async (req, res) => {
     // =====================================
 
     let orderFilter = {
-      week: selectedMenu.week,
+      week: { $in: [...new Set(menuDays.map(({ menu }) => menu.week))] },
       status: "ordered",
     };
     orderFilter.user = { $in: await getKitchenUserIds(req) };
@@ -1019,9 +1040,7 @@ exports.getDailyReport = async (req, res) => {
       // Main
 
       day.mains.forEach((main) => {
-        const head = headers.find(
-          (h) => h.type === "main" && h.id === String(main.dishId),
-        );
+        const head = headers.find((h) => matchesMainReportHeader(h, main));
 
         if (head) {
           items[head.key] = main.quantity;
@@ -1146,7 +1165,7 @@ exports.getLeftoverReport = async (req, res) => {
       });
     }
 
-    const targetDate = moment(date).tz("Asia/Ho_Chi_Minh").format("YYYY-MM-DD");
+    const targetDate = parseReportDate(date).format("YYYY-MM-DD");
 
     // =====================================
     // Tìm menu
@@ -1183,7 +1202,7 @@ exports.getLeftoverReport = async (req, res) => {
     // =====================================
 
     const orderFilter = {
-      week: selectedMenu.week,
+      week: { $in: [...new Set(menuDays.map(({ menu }) => menu.week))] },
       status: "ordered",
     };
 
@@ -1232,8 +1251,8 @@ exports.getLeftoverReport = async (req, res) => {
 
       if (!day) continue;
 
-      const unreceivedMeals = getUnreceivedMeals(day);
       const guestType = normalizeGuestType(order.user.guestType);
+      const unreceivedMeals = getUnreceivedMeals(day, guestType);
       const orderStructure = leftoverStructures[guestType] || getDefaultMealStructure(guestType);
 
       const hasFood =
@@ -1308,9 +1327,7 @@ exports.getLeftoverReport = async (req, res) => {
       // ==========================
 
       unreceivedMeals.mains.forEach((main) => {
-        const head = headers.find(
-          (h) => h.type === "main" && h.id === String(main.dishId),
-        );
+        const head = headers.find((h) => matchesMainReportHeader(h, main));
 
         if (!head) return;
 
@@ -1461,15 +1478,8 @@ exports.getInvoiceReport = async (req, res) => {
       });
     }
 
-    const fromDate = moment(from)
-      .tz("Asia/Ho_Chi_Minh")
-
-      .startOf("day");
-
-    const toDate = moment(to)
-      .tz("Asia/Ho_Chi_Minh")
-
-      .endOf("day");
+    const fromDate = parseReportDate(from).startOf("day");
+    const toDate = parseReportDate(to).endOf("day");
 
     let orderFilter = {
       status: "ordered",
@@ -1631,15 +1641,8 @@ exports.exportInvoiceExcel = async (req, res) => {
       });
     }
 
-    const fromDate = moment(from)
-      .tz("Asia/Ho_Chi_Minh")
-
-      .startOf("day");
-
-    const toDate = moment(to)
-      .tz("Asia/Ho_Chi_Minh")
-
-      .endOf("day");
+    const fromDate = parseReportDate(from).startOf("day");
+    const toDate = parseReportDate(to).endOf("day");
 
     let orderFilter = {
       status: "ordered",
@@ -1806,7 +1809,7 @@ exports.exportInvoiceExcel = async (req, res) => {
     sheet.mergeCells("A1:J1");
 
     sheet.getCell("A1").value =
-      `BÁO CÁO SUẤT ĂN (${moment(from).format("DD/MM/YYYY")} - ${moment(to).format("DD/MM/YYYY")})`;
+      `BÁO CÁO SUẤT ĂN (${parseReportDate(from).format("DD/MM/YYYY")} - ${parseReportDate(to).format("DD/MM/YYYY")})`;
 
     sheet.getCell("A1").font = {
       bold: true,
@@ -2142,7 +2145,7 @@ exports.exportLeftoverExcel = async (req, res) => {
       });
     }
 
-    const targetDate = moment(date).tz("Asia/Ho_Chi_Minh").format("YYYY-MM-DD");
+    const targetDate = parseReportDate(date).format("YYYY-MM-DD");
 
     // =====================================
     // Tìm menu
@@ -2180,7 +2183,7 @@ exports.exportLeftoverExcel = async (req, res) => {
     // =====================================
 
     const orderFilter = {
-      week: selectedMenu.week,
+      week: { $in: [...new Set(menuDays.map(({ menu }) => menu.week))] },
       status: "ordered",
     };
 
@@ -2224,8 +2227,8 @@ exports.exportLeftoverExcel = async (req, res) => {
 
       if (!day) continue;
 
-      const unreceivedMeals = getUnreceivedMeals(day);
       const guestType = normalizeGuestType(order.user.guestType);
+      const unreceivedMeals = getUnreceivedMeals(day, guestType);
       const orderStructure = exportLeftoverStructures[guestType] || getDefaultMealStructure(guestType);
 
       const hasFood =
@@ -2249,11 +2252,11 @@ exports.exportLeftoverExcel = async (req, res) => {
       });
 
       if (unreceivedMeals.drink) {
-        foods.push(unreceivedMeals.drink.name);
+        foods.push(`[Trưa] ${unreceivedMeals.drink.name}`);
       }
 
       if (unreceivedMeals.soup) {
-        foods.push(unreceivedMeals.soup.name);
+        foods.push(`[Trưa] ${unreceivedMeals.soup.name}`);
       }
 
       users.push({
@@ -2287,9 +2290,7 @@ exports.exportLeftoverExcel = async (req, res) => {
       // MAIN
 
       unreceivedMeals.mains.forEach((main) => {
-        const head = headers.find(
-          (h) => h.type === "main" && h.id === String(main.dishId),
-        );
+        const head = headers.find((h) => matchesMainReportHeader(h, main));
 
         if (!head) return;
 

@@ -1723,7 +1723,7 @@ exports.manualCheckin = async (req, res) => {
       });
     }
 
-    const mealData = getMealsForPeriod(day, mealPeriod);
+    const mealData = getMealsForPeriod(day, mealPeriod, order.user.guestType);
     const hasMeal =
       mealData.mains.length > 0 || mealData.drink || mealData.soup;
 
@@ -1738,7 +1738,7 @@ exports.manualCheckin = async (req, res) => {
       });
     }
 
-    if (isPeriodReceived(day, mealPeriod)) {
+    if (isPeriodReceived(day, mealPeriod, order.user.guestType)) {
       return res.status(409).json({
         success: false,
         message: mealPeriod === "breakfast"
@@ -1750,7 +1750,7 @@ exports.manualCheckin = async (req, res) => {
     }
 
     const receivedAt = new Date();
-    markPeriodReceived(day, mealPeriod, receivedAt);
+    markPeriodReceived(day, mealPeriod, receivedAt, order.user.guestType);
 
     await order.save();
 
