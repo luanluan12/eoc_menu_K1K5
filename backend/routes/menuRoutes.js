@@ -13,11 +13,14 @@ const upload = multer({
     fileSize: 5 * 1024 * 1024,
   },
   fileFilter: (req, file, callback) => {
-    if (["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) {
+    if (file.mimetype === "image/svg+xml") {
+      return callback(new Error("Ảnh SVG chưa được hỗ trợ. Vui lòng chọn định dạng ảnh khác."));
+    }
+    if (file.mimetype?.startsWith("image/")) {
       return callback(null, true);
     }
 
-    return callback(new Error("Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP."));
+    return callback(new Error("Tệp đã chọn không phải ảnh. Vui lòng chọn lại tệp hình ảnh."));
   },
 });
 
@@ -97,7 +100,8 @@ router.use((err, req, res, next) => {
     });
   }
 
-  if (err.message === "Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.") {
+  if (err.message === "Tệp đã chọn không phải ảnh. Vui lòng chọn lại tệp hình ảnh."
+    || err.message === "Ảnh SVG chưa được hỗ trợ. Vui lòng chọn định dạng ảnh khác.") {
     return res.status(400).json({ success: false, message: err.message });
   }
 

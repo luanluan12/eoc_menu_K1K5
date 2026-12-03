@@ -135,10 +135,12 @@ function makeOrderDays(menuDays = [], initialOrder = null, mealStructure = LEGAC
         }
         return [period, periodSelections];
       }
+      const savedPeriodSelection = existing?.selections?.[period];
+      const skipAutomaticMeal = period === "breakfast" && savedPeriodSelection === "__skip__";
       const availableOptions = options.filter(({ id }) => (day.meals?.[period]?.[id] || []).length > 0);
-      const autoOption = autoSelect ? availableOptions[0]?.id : null;
-      const selection = autoOption
-        || existing?.selections?.[period]
+      const autoOption = autoSelect && !skipAutomaticMeal ? availableOptions[0]?.id : null;
+      const selection = skipAutomaticMeal ? "__skip__" : autoOption
+        || savedPeriodSelection
         || savedMains.find((item) => item.mealPeriod === period)?.category
         || null;
       return [period, selection];
@@ -307,6 +309,30 @@ function WeekMenuContent({
         selections: { ...(orderDay.selections || {}), [period]: nextCategory },
       };
     }));
+  };
+
+  const toggleBreakfastSkip = () => {
+    const period = "breakfast";
+    const breakfastOption = mealStructure.find((item) => item.id === period)?.options?.find((option) => option.autoSelect)
+      || mealStructure.find((item) => item.id === period)?.options?.[0];
+    const skipping = orders[currentDay]?.selections?.[period] !== "__skip__";
+    const breakfastDishes = skipping ? [] : (displayedMeals[period]?.[breakfastOption?.id] || [])
+      .filter((dish) => typeof dish === "string" ? dish.trim() : dish?.name?.trim())
+      .map((dish) => ({
+        dishId: dish?._id,
+        name: typeof dish === "string" ? dish : dish.name,
+        nameEn: typeof dish === "string" ? "" : dish.nameEn || "",
+        image: typeof dish === "string" ? "" : dish.image || "",
+        quantity: 1,
+        mealPeriod: period,
+        category: breakfastOption?.id,
+        categoryLabel: breakfastOption?.label,
+      }));
+    setOrders((current) => current.map((orderDay, index) => index !== currentDay ? orderDay : ({
+      ...orderDay,
+      mains: [...orderDay.mains.filter((item) => item.mealPeriod !== period), ...breakfastDishes],
+      selections: { ...(orderDay.selections || {}), [period]: skipping ? "__skip__" : breakfastOption?.id || null },
+    })));
   };
 
   const formatDateTime = (date) => {
@@ -535,11 +561,23 @@ function WeekMenuContent({
 
           return (
             <section key={period} className="border-t border-orange-200/80 pt-5 first:border-t-0 first:pt-0">
-              <div className="mb-4 flex items-center gap-3 text-slate-800">
+              <div className="mb-4 flex items-center justify-between gap-3 text-slate-800">
+                <div className="flex items-center gap-3">
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-500 text-white shadow-sm">
                   {period === "breakfast" ? <CupSoda size={18} /> : period === "lunch" ? <UtensilsCrossed size={18} /> : <CookingPot size={18} />}
                 </span>
                 <h2 className="text-lg font-bold sm:text-xl">{periodLabel}</h2>
+                </div>
+                {menu.guestType === "expert" && period === "breakfast" && editable && !isReadonly && !isDayClosed && (
+                  <button
+                    type="button"
+                    aria-pressed={orders[currentDay]?.selections?.[period] === "__skip__"}
+                    onClick={toggleBreakfastSkip}
+                    className={`shrink-0 rounded-xl border px-4 py-2 text-sm font-semibold transition ${orders[currentDay]?.selections?.[period] === "__skip__" ? "border-orange-500 bg-orange-500 text-white" : "border-orange-200 bg-white text-orange-700 hover:bg-orange-50"}`}
+                  >
+                    {orders[currentDay]?.selections?.[period] === "__skip__" ? (i18n.language === "en" ? "Eat breakfast" : "Ăn sáng") : (i18n.language === "en" ? "Skip breakfast" : "Không ăn sáng")}
+                  </button>
+                )}
               </div>
 
               {hasGroupedChoices ? (

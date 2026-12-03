@@ -210,8 +210,9 @@ const buildOrderDays = (menu, days) => {
       const autoOption = periodConfig.autoSelect ? periodConfig.options.find(({ id }) =>
         (menuDay.meals?.[period]?.[id] || []).some((dish) => dish?.name?.trim()),
       )?.id : null;
-      const category = autoOption || requestedSelections[period] || categoriesFromMains[0] || null;
-      if (category && !categories.includes(category)) {
+      const skipAutomaticMeal = period === "breakfast" && requestedSelections[period] === "__skip__";
+      const category = skipAutomaticMeal ? "__skip__" : autoOption || requestedSelections[period] || categoriesFromMains[0] || null;
+      if (category && category !== "__skip__" && !categories.includes(category)) {
         throw new Error(`Ngày ${dayIndex + 1}: Nhóm món ${periodConfig.label} không hợp lệ.`);
       }
       if (categoriesFromMains.some((value) => value !== category)) {
@@ -222,6 +223,7 @@ const buildOrderDays = (menu, days) => {
 
     const selectedOptions = mealStructure.flatMap(({ id: period, options, choiceGroups }) => {
       const periodSelection = selectedCategories[period];
+      if (period === "breakfast" && periodSelection === "__skip__") return [];
       const periodActive = choiceGroups?.length && (typeof periodSelection === "string"
         ? Boolean(periodSelection)
         : Object.values(periodSelection || {}).some(Boolean));
