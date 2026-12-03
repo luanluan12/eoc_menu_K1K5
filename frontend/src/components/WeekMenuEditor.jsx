@@ -680,7 +680,7 @@ function WeekMenuEditor({
               </button>
             </>
           )}
-          <input ref={imagesInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleImagesImport} />
+          <input ref={imagesInputRef} type="file" accept="image/*" multiple webkitdirectory="" directory="" className="hidden" onChange={handleImagesImport} />
           <button type="button" onClick={() => imagesInputRef.current?.click()} disabled={imagesImporting || loading || !days.length} className="flex w-full items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 font-semibold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
             {imagesImporting ? "Đang ghép ảnh..." : "Tải ảnh"}
           </button>
